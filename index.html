@@ -42,12 +42,13 @@ h1{font-size:26px;font-weight:800;letter-spacing:-.01em;margin:0}
 .card{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:20px;margin-bottom:14px}
 .ch{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
 .no{width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;flex:none}
-.ch h2{font-size:16px;font-weight:800;margin:0;letter-spacing:-.01em}
-.ch .ds{font-size:12px;color:var(--tert);margin-left:2px}
+.ch h2{font-size:16px;font-weight:800;margin:0;letter-spacing:-.01em;white-space:nowrap;flex:none}
+.ch .ds{font-size:12px;color:var(--tert);margin-left:2px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch .sp{flex:1}
 .f>label .badge,.lb .badge{padding:3px 9px;font-size:11px}
 .badge{display:inline-block;background:var(--blue-tint);color:var(--blue-deep);border-radius:20px;padding:4px 10px;font-size:11.5px;font-weight:700}
-.chev{color:var(--tert);font-size:12px;font-weight:600}
+.chev{color:var(--tert);font-size:12px;font-weight:600;white-space:nowrap;flex:none}
+.ch .mini{flex:none;white-space:nowrap}
 .card.shut .cb{display:none}
 .card.off .cb{opacity:.45}
 .cb{padding-top:2px}
@@ -165,6 +166,10 @@ pre.code{margin:0;background:#1c1c1e;border-radius:14px;padding:14px 16px;font-f
 .pkgn{font-size:11.5px;color:var(--tert)}
 .pk{display:flex;align-items:flex-start;gap:12px;background:var(--field-bg);border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
 .pk:last-child{margin-bottom:0}
+.pkr{display:flex;align-items:flex-start;gap:6px;margin-bottom:8px}
+.pkr:last-child{margin-bottom:0}
+.pkr>.pk{flex:1;min-width:0;margin-bottom:0}
+.pkadd{flex:none;align-self:center;white-space:nowrap}
 .pk input{margin:2px 0 0;width:18px;height:18px;accent-color:#2f6fed;flex:none}
 .pk .pkb{flex:1;min-width:0}
 .pk .pkt{display:block;font-size:14px;font-weight:700;color:var(--ink)}
@@ -338,6 +343,82 @@ const FONT_SERIF = "'Noto Serif CJK KR','Noto Serif KR','Noto Serif KR Medium','
 const MODS = [], FINDERS = {};
 function registerModule(m){ MODS.push(m); }
 function registerFinder(k, f){ FINDERS[k] = f; }
+
+/* ── 복제본(같은 영역 여러 번 쓰기) ───────────────────────────────
+   S.picked 에는 'book_list' 처럼 원본 id 와 'book_list#2' 처럼 복제본 id 가 섞여 들어간다.
+   첫 번째는 꼬리표 없이 기존 키(blTitle)를 그대로 쓰므로 예전에 저장해 둔 내용이 그대로 열린다.
+   복제본은 키 끝에 꼬리표를 붙여(blTitle#2) 따로 저장한다. */
+const baseOf = id => { const i = String(id).indexOf('#'); return i < 0 ? String(id) : String(id).slice(0, i); };
+const sufOf  = id => { const i = String(id).indexOf('#'); return i < 0 ? '' : String(id).slice(i); };
+const modOf  = id => MODS.find(m => m.id === baseOf(id));
+const isMulti = id => { const m = modOf(id); return !!(m && m.multi); };
+/* 모듈 하나에 딸린 값 전부를 복제본 꼬리표가 붙은 키로 S 에 깔아 둔다 */
+function seedInst(m, suf, fromSuf, keep){
+  const D = m.defaults || {};
+  const cp = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
+  for(const k in D){
+    if(keep && (k + suf) in S) continue;        /* 이미 적어 둔 값은 건드리지 않는다 */
+    const src = fromSuf === undefined ? null : k + fromSuf;
+    S[k + suf] = src && (src in S) ? cp(S[src]) : cp(D[k]);
+  }
+  if(fromSuf === undefined) return;
+  for(const k in S){
+    if(fromSuf === '' ? /#/.test(k) : (k.length <= fromSuf.length || k.slice(-fromSuf.length) !== fromSuf)) continue;
+    const base = fromSuf === '' ? k : k.slice(0, -fromSuf.length);
+    if(!(base in D) && ownKey(D, base)) S[base + suf] = cp(S[k]);
+  }
+}
+/* 비어 있는 번호를 찾아 복제본을 만든다. fromSuf 를 주면 그 복제본의 설정을 그대로 복사한다 */
+function addInst(baseId, fromSuf){
+  const m = modOf(baseId); if(!m) return null;
+  const used = (S.picked || []).filter(id => baseOf(id) === baseId).map(sufOf);
+  let n = 2; while(used.indexOf('#' + n) > -1) n++;
+  const suf = '#' + n;
+  seedInst(m, suf, fromSuf);
+  return baseId + suf;
+}
+/* 모듈에 넘길 상태 — 복제본이면 꼬리표 붙은 값으로 덮어쓴 사본을 준다 */
+const ownKey = (D, base) => (base in D) || (/Url$/.test(base) && (base.slice(0, -3) in D));
+function viewOf(m, suf){
+  if(!suf) return S;
+  const v = {}; for(const k in S) v[k] = S[k];
+  const D = m.defaults || {};
+  for(const k in D){ const kk = k + suf; v[k] = (kk in S) ? S[kk] : D[k]; }
+  /* 이미지 주소처럼 defaults 에 없는 짝 키(…Url)도 함께 */
+  for(const k in S){
+    if(k.length <= suf.length || k.slice(-suf.length) !== suf) continue;
+    const base = k.slice(0, -suf.length);
+    if(ownKey(D, base)) v[base] = S[k];
+  }
+  return v;
+}
+/* 고른 순서대로 복제본까지 모두 펼친다 */
+function instList(){
+  const ids = Array.isArray(S.picked) ? S.picked : MODS.map(m => m.id);
+  const seen = {};
+  const out = ids.map(id => {
+    const m = modOf(id); if(!m) return null;
+    const suf = sufOf(id);
+    /* 값이 아직 없는 복제본이면 기본값으로 채워 둔다 */
+    if(suf){ const first = Object.keys(m.defaults || {})[0]; if(first && !((first + suf) in S)) seedInst(m, suf, undefined, true); }
+    seen[m.id] = (seen[m.id] || 0) + 1;
+    return {m, id, suf, no: seen[m.id], s: viewOf(m, suf)};
+  }).filter(Boolean);
+  return nameAll(out);
+}
+/* 화면에 보여 줄 이름 — 제목을 바꿔 쓰는 영역(노트)은 schema.t 가 함수다 */
+function rawName(x){
+  const t = x.m.schema && x.m.schema.t;
+  return (typeof t === 'function' ? t(x.s) : null) || x.m.name || x.m.id;
+}
+/* 같은 이름이 둘 이상일 때만 뒤에 번호를 붙인다 (노트처럼 제목을 바꿔 쓰면 번호가 필요 없다) */
+function nameAll(L){
+  const cnt = {}; L.forEach(x => { x._nm = rawName(x); cnt[x._nm] = (cnt[x._nm] || 0) + 1; });
+  const seen = {};
+  L.forEach(x => { seen[x._nm] = (seen[x._nm] || 0) + 1; x.name = cnt[x._nm] > 1 ? x._nm + ' ' + seen[x._nm] : x._nm; });
+  return L;
+}
+function instName(x){ return x.name || rawName(x); }
 
 /* ── 기본값 (맞춤법 검수 완료된 샘플 문구) ── */
 /* ═══════════════════════════════════════════════════════════════
@@ -1072,6 +1153,7 @@ function biBlock(s){
 registerModule({
   id: 'book_intro',
   name: '책 소개 영역',
+  multi: true,
   group: '도서 소개',
   defaults: {
  "biC": "k",
@@ -1311,6 +1393,7 @@ const SAMPLE = [
 registerModule({
   id: 'book_list',
   name: '도서 목록',
+  multi: true,
   group: '도서 소개',
   defaults: {
     use_bl: true, blBg1: '#ffffff', blBg2: '#f6f3ec', blDir: 'd', blC: 'k',
@@ -1640,49 +1723,54 @@ const SCHEMA = {
     {t:'custom', id:'lb_items'}
   ]
 };
-SCHEMA.f.find(f => f.t === 'custom').render = () => `<div class="f"><label>도서 <span class="badge">최대 ${LB_MAX}권</span></label>
-  <div id="lbList"></div>
-  <div class="bar"><button type="button" class="pill" id="lbAdd">도서 추가</button>
+SCHEMA.f.find(f => f.t === 'custom').render = (suf) => `<div class="f"><label>도서 <span class="badge">최대 ${LB_MAX}권</span></label>
+  <div data-lbbox="${suf || ''}"></div>
+  <div class="bar"><button type="button" class="pill" data-lbadd="${suf || ''}">도서 추가</button>
     <span class="hint" style="margin:0">ISBN · 판매상품ID 만 넣으면 표지와 링크가 자동으로 만들어져요. 엑셀에서 복사한 줄은 ISBN 칸에 붙여넣으면 한 번에 들어가요.</span></div></div>`;
 function lbChip(x){
   return `표지 ${lbCover(x) ? '✓' : '—'} · 링크 ${lbLink(x) ? '✓' : '—'} · 소개글 ${lbLen(x.body)}자`;
 }
-function renderLb(){
-  const box = $('#lbList'); if(!box) return;
-  const L = lbList(S);
+/* 복제본별 도서 배열 */
+const lbKey = suf => 'lbItems' + (suf || '');
+function lbArr(suf){ const k = lbKey(suf); if(!Array.isArray(S[k])) S[k] = []; return S[k]; }
+function renderLb(suf){
+  if(suf === undefined){ $$('[data-lbbox]').forEach(b => renderLb(b.dataset.lbbox)); return; }
+  const box = document.querySelector(`[data-lbbox="${suf}"]`); if(!box) return;
+  const L = lbArr(suf);
   box.innerHTML = L.map((x, i) => `<div class="xvset">
     <div class="ivh"><b>${i+1}번 도서</b><span class="hint" style="margin:0">${lbChip(x)}</span><span class="sp"></span>
-      <button type="button" class="mini" data-lbm="up:${i}" title="위로">↑</button>
-      <button type="button" class="mini" data-lbm="dn:${i}" title="아래로">↓</button>
-      <button type="button" class="mini x" data-lbm="rm:${i}" title="삭제">✕</button></div>
+      <button type="button" class="mini" data-lbm="${suf}:up:${i}" title="위로">↑</button>
+      <button type="button" class="mini" data-lbm="${suf}:dn:${i}" title="아래로">↓</button>
+      <button type="button" class="mini x" data-lbm="${suf}:rm:${i}" title="삭제">✕</button></div>
     <div class="row2">
-      <div class="f"><label>ISBN</label><input type="text" data-lb="${i}:isbn" value="${escA(x.isbn)}" placeholder="9791194273448">
+      <div class="f"><label>ISBN</label><input type="text" data-lb="${suf}:${i}:isbn" value="${escA(x.isbn)}" placeholder="9791194273448">
         <div class="hint">표지 주소가 자동으로 만들어져요. 엑셀에서 여러 줄을 복사해 이 칸에 붙여넣으면 한 번에 들어가요.</div></div>
-      <div class="f"><label>판매상품ID</label><input type="text" data-lb="${i}:pid" value="${escA(x.pid)}" placeholder="S000220568117">
+      <div class="f"><label>판매상품ID</label><input type="text" data-lb="${suf}:${i}:pid" value="${escA(x.pid)}" placeholder="S000220568117">
         <div class="hint">상품 링크가 자동으로 만들어져요.</div></div>
     </div>
     <div class="row2">
-      <div class="f"><label>도서명</label><input type="text" data-lb="${i}:title" value="${escA(x.title)}" placeholder="도서명을 입력해 주세요"></div>
-      <div class="f"><label>저자 · 출판사</label><input type="text" data-lb="${i}:auth" value="${escA(x.auth)}" placeholder="지은이 지음 · 출판사"></div>
+      <div class="f"><label>도서명</label><input type="text" data-lb="${suf}:${i}:title" value="${escA(x.title)}" placeholder="도서명을 입력해 주세요"></div>
+      <div class="f"><label>저자 · 출판사</label><input type="text" data-lb="${suf}:${i}:auth" value="${escA(x.auth)}" placeholder="지은이 지음 · 출판사"></div>
     </div>
-    <div class="f"><label>한 줄 요약</label><input type="text" data-lb="${i}:lead" value="${escA(x.lead)}" placeholder="소개글 위에 들어가는 짧은 문구">
+    <div class="f"><label>한 줄 요약</label><input type="text" data-lb="${suf}:${i}:lead" value="${escA(x.lead)}" placeholder="소개글 위에 들어가는 짧은 문구">
       <div class="hint">강조 색으로 표시돼요. **문구**로 감싸면 더 굵게</div></div>
-    <div class="f"><label>소개글</label><textarea data-lb="${i}:body" rows="7" spellcheck="false">${esc(x.body)}</textarea>
+    <div class="f"><label>소개글</label><textarea data-lb="${suf}:${i}:body" rows="7" spellcheck="false">${esc(x.body)}</textarea>
       <div class="hint">빈 줄 = 문단 나눔 · **문구**로 감싸면 강조 색으로 굵게</div></div>
     <details class="det"><summary>표지 · 링크 직접 넣기 (ISBN 대신 쓸 때만)</summary>
-      <div class="f"><label>표지 이미지 주소</label><input type="url" data-lb="${i}:cover" value="${escA(x.cover)}" placeholder="https://contents.kyobobook.co.kr/..."></div>
-      <div class="f"><label>도서 링크 주소</label><input type="url" data-lb="${i}:link" value="${escA(x.link)}" placeholder="https://product.kyobobook.co.kr/detail/..."></div>
+      <div class="f"><label>표지 이미지 주소</label><input type="url" data-lb="${suf}:${i}:cover" value="${escA(x.cover)}" placeholder="https://contents.kyobobook.co.kr/..."></div>
+      <div class="f"><label>도서 링크 주소</label><input type="url" data-lb="${suf}:${i}:link" value="${escA(x.link)}" placeholder="https://product.kyobobook.co.kr/detail/..."></div>
     </details>
   </div>`).join('') || '<div class="hint" style="margin:0 0 10px">아직 도서가 없어요.</div>';
-  const b = $('#lbAdd'); if(b) b.disabled = L.length >= LB_MAX;
+  const b = document.querySelector(`[data-lbadd="${suf}"]`); if(b) b.disabled = L.length >= LB_MAX;
 }
 /* 엑셀에서 여러 줄을 복사해 ISBN 칸에 붙여넣으면 그만큼 도서가 생긴다 */
 document.addEventListener('paste', e => {
   const d = (e.target.dataset || {}).lb; if(!d) return;
-  if(d.split(':')[1] !== 'isbn') return;
+  const [suf, idx, fld] = d.split(':');
+  if(fld !== 'isbn') return;
   const rows = bookPasted(e); if(!rows) return;
   e.preventDefault();
-  const L = S.lbItems; let n = +d.split(':')[0], put = 0;
+  const L = lbArr(suf); let n = +idx, put = 0;
   rows.forEach(r => {
     if(n >= LB_MAX) return;
     if(!L[n]) L[n] = {isbn:'', pid:'', title:'', auth:'', lead:'', body:'', cover:'', link:''};
@@ -1694,36 +1782,40 @@ document.addEventListener('paste', e => {
     if(r.cmt) x.lead = r.cmt;
     n++; put++;
   });
-  renderLb(); sched();
+  renderLb(suf); sched();
   toast(put < rows.length ? `도서 ${put}권을 넣었어요. ${LB_MAX}권까지만 들어가요.` : `엑셀에서 도서 ${put}권을 넣었어요.`);
 });
 let lbT = null;
 document.addEventListener('input', e => {
   const d = (e.target.dataset || {}).lb; if(!d) return;
-  const [i, k] = d.split(':');
-  S.lbItems[+i][k] = e.target.value;
-  const head = e.target.closest('.xvset'); if(head){ const h = head.querySelector('.ivh .hint'); if(h) h.textContent = lbChip(S.lbItems[+i]); }
+  const [suf, i, k] = d.split(':');
+  const L = lbArr(suf); if(!L[+i]) return;
+  L[+i][k] = e.target.value;
+  const head = e.target.closest('.xvset'); if(head){ const h = head.querySelector('.ivh .hint'); if(h) h.textContent = lbChip(L[+i]); }
   clearTimeout(lbT); lbT = setTimeout(sched, 140);
 });
 document.addEventListener('click', e => {
   const m = e.target.closest('[data-lbm]');
   if(m){
-    const [a, i] = m.dataset.lbm.split(':'), n = +i, L = S.lbItems;
+    const [suf, a, i] = m.dataset.lbm.split(':'), n = +i, L = lbArr(suf);
     if(a === 'rm') L.splice(n, 1);
     if(a === 'up' && n > 0) [L[n-1], L[n]] = [L[n], L[n-1]];
     if(a === 'dn' && n < L.length-1) [L[n+1], L[n]] = [L[n], L[n+1]];
-    renderLb(); sched(); return;
+    renderLb(suf); sched(); return;
   }
-  if(e.target.id === 'lbAdd'){
-    if(S.lbItems.length >= LB_MAX){ toast(`도서는 ${LB_MAX}권까지 넣을 수 있어요.`); return; }
-    S.lbItems.push({isbn:'', pid:'', title:'', auth:'', lead:'', body:'', cover:'', link:''});
-    renderLb(); sched();
-    const last = document.querySelector(`[data-lb="${S.lbItems.length-1}:isbn"]`); if(last) last.focus();
+  const ad = e.target.closest('[data-lbadd]');
+  if(ad){
+    const suf = ad.dataset.lbadd, L = lbArr(suf);
+    if(L.length >= LB_MAX){ toast(`도서는 ${LB_MAX}권까지 넣을 수 있어요.`); return; }
+    L.push({isbn:'', pid:'', title:'', auth:'', lead:'', body:'', cover:'', link:''});
+    renderLb(suf); sched();
+    const last = document.querySelector(`[data-lb="${suf}:${L.length-1}:isbn"]`); if(last) last.focus();
   }
 });
 registerModule({
   id: 'book_list_long',
   name: '도서 목록(긴 소개)',
+  multi: true,
   group: '도서 소개',
   defaults: {
     use_lb: true, lbView: 'h', lbSize: 'm', lbBg1: '#ffffff', lbBg2: '#f6f3ec', lbDir: 'd', lbC: 'k',
@@ -1930,7 +2022,7 @@ registerModule({
     if(/contents\.kyobobook\.co\.kr\/sih\/fit-in/.test(code)) add('i', '표지 이미지는 교보 표준 주소(fit-in/458x0)를 사용해요.');
   },
   eventTitle: s => lines(s.lbTitle).join(' ').replace(/\*\*/g, ''),
-  afterForm: renderLb,
+  afterForm: () => renderLb(),
   fixState(S){
     if(!Array.isArray(S.lbItems)) S.lbItems = [];
     S.lbItems = S.lbItems.slice(0, LB_MAX).map(x => ({
@@ -2799,7 +2891,8 @@ registerModule({
 (function(){
 function rcBlock(s){
   const li = lines(s.rcList).map(x=>`<li>${md(x)}</li>`).join('');
-  return `<div class="sec rc" style="background:${s.rcBg}"><div class="dv"></div>
+  const dv = s.use_rcDvC ? `;--dvc:${s.rcDvC}` : '';
+  return `<div class="sec rc" style="background:${s.rcBg}${dv}"><div class="dv dv-${s.rcDv || 'dot'}"></div>
   <h3 class="tt">${esc(s.rcTitle)}</h3><ul>${li}</ul></div>`;
 }
 
@@ -2811,6 +2904,9 @@ registerModule({
  "rcC": "k",
  "use_rc": true,
  "rcBg": "#ffffff",
+ "rcDv": "dot",
+ "use_rcDvC": false,
+ "rcDvC": "#9fd3ee",
  "rcTitle": "이런 분들께 추천해요.",
  "rcList": "거시적인 관점에서 **인간의 역사를 파악하고 싶어요.**\n소설처럼 재미있게 읽히는 **교양서를 찾고 있어요.**\n오늘날의 사회 구조를 **새로운 관점에서 분석**해 보고 싶어요.\n수업이나 독서 모임에서 함께 읽고 **토론할 책을 찾고 있어요.**\n벽돌책 **마니아**가 되고 싶어요."
 },
@@ -2824,6 +2920,24 @@ registerModule({
    "t": "color",
    "k": "rcBg",
    "l": "배경색"
+  },
+  {
+   "t": "sel",
+   "k": "rcDv",
+   "l": "위쪽 구분선",
+   "o": [["dot","점선"],["line","가는 실선"],["short","가운데 짧은 선"],["n","없음 (여백만)"]],
+   "h": "앞 영역과 나누는 선이에요. '없음'을 골라도 위 여백은 그대로 남아요."
+  },
+  {
+   "t": "sw",
+   "k": "use_rcDvC",
+   "l": "구분선 색 직접 지정",
+   "h": "끄면 공통 설정의 강조 색을 흐리게 쓴 색이 들어가요."
+  },
+  {
+   "t": "color",
+   "k": "rcDvC",
+   "l": "구분선 색"
   },
   {
    "t": "text",
@@ -3023,7 +3137,8 @@ const SCHEMA = {
     {t:'row', f:[{t:'color', k:'ivBg1', l:'배경색 ① (시작)'}, {t:'color', k:'ivBg2', l:'배경색 ② (끝)'}]},
     {t:'sel', k:'ivBgDir', l:'그라데이션 방향', o:[['d','위 → 아래'],['u','아래 → 위'],['r','왼쪽 위 → 오른쪽 아래'],['l','오른쪽 위 → 왼쪽 아래']],
      h:'두 색이 영역 전체 높이에 걸쳐 자연스럽게 이어져요. 영역이 길어져도 색이 반복되지 않아요. 두 색을 같게 하면 단색으로 표시돼요.'},
-    {t:'row', f:[{t:'color', k:'ivQBg', l:'질문 말풍선 색'}, {t:'color', k:'ivPt', l:'제목 · 강조 문구 색'}]},
+    {t:'row', f:[{t:'color', k:'ivQBg', l:'질문 말풍선 색'}, {t:'color', k:'ivABg', l:'답변 말풍선 색'}]},
+    {t:'row', f:[{t:'color', k:'ivPt', l:'제목 · 강조 문구 색'}, {t:'color', k:'ivIcBg', l:'프로필 원 바탕색', h:'독자 이모지와 작가 이미지가 올라가는 동그라미 색이에요.'}]},
     {t:'tc', k:'ivQC', l:'질문 글자색'},
     {t:'tc', k:'ivAC', l:'답변 글자색'},
     {t:'area', k:'ivSub', l:'서브 제목', r:2, h:'줄바꿈 = 줄 나눔 · 비워 두면 표시되지 않아요.'},
@@ -3076,7 +3191,7 @@ registerModule({
   name: '인터뷰(톡)',
   group: '인터뷰',
   defaults: {
-    use_iv: true, ivBg1: '#ffe7a9', ivBg2: '#fff3d2', ivBgDir: 'd', ivQBg: '#f58220', ivPt: '#f58220',
+    use_iv: true, ivBg1: '#ffe7a9', ivBg2: '#fff3d2', ivBgDir: 'd', ivQBg: '#f58220', ivABg: '#ffffff', ivIcBg: '#ffffff', ivPt: '#f58220',
     ivQC: 'w', ivAC: 'k',
     ivSub: '작가에게 직접 들어 보는 이야기',
     ivTitle: '독자가 묻고 작가가 답하다',
@@ -3095,7 +3210,7 @@ registerModule({
   schema: SCHEMA,
   has: s => ivHas(s),
   render: (s, m) => ivBlock(s),
-  vars: s => `--iv-q:${s.ivQBg};--iv-pt:${s.ivPt};--c-ivq:${TC[s.ivQC]};--c-iva:${TC[s.ivAC]}`,
+  vars: s => `--iv-q:${s.ivQBg};--iv-a:${s.ivABg};--iv-ic:${s.ivIcBg};--iv-pt:${s.ivPt};--c-ivq:${TC[s.ivQC]};--c-iva:${TC[s.ivAC]}`,
   css: {
     shared: `
 .rcv .iv-in{margin:0 auto}
@@ -3106,13 +3221,13 @@ registerModule({
 .rcv .iv-q{justify-content:flex-start}
 .rcv .iv-q .iv-bb{background:var(--iv-q);color:var(--c-ivq);font-weight:700}
 .rcv .iv-a{justify-content:flex-end}
-.rcv .iv-a .iv-bb{background:#fff;color:var(--c-iva)}
+.rcv .iv-a .iv-bb{background:var(--iv-a);color:var(--c-iva)}
 .rcv .iv-bb p+p{margin-top:.9em}
 .rcv .iv-a .iv-bb b{color:var(--iv-pt)}
-.rcv .iv-ic{flex:none;border-radius:50%;background:#fff;color:var(--iv-q);display:flex;align-items:center;justify-content:center}
+.rcv .iv-ic{flex:none;border-radius:50%;background:var(--iv-ic);color:var(--iv-q);display:flex;align-items:center;justify-content:center}
 .rcv .iv-mi{display:block;width:52%;height:52%}
 .rcv .iv-em{display:block;line-height:1;font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
-.rcv .iv-av{flex:none;border-radius:50%;background:#efefef;overflow:hidden;display:block}
+.rcv .iv-av{flex:none;border-radius:50%;background:var(--iv-ic);overflow:hidden;display:block}
 .rcv .iv-av img{display:block;width:100%;height:100%;object-fit:cover}
 `,
     pc: `
@@ -3312,7 +3427,7 @@ registerModule({
   schema: SCHEMA,
   has: s => xvHas(s),
   render: (s, m) => xvBlock(s),
-  vars: s => `--xv-qi:${s.xvQIc};--xv-qb:${s.xvQBt};--xv-ai:${s.xvAIc};--xv-ab:${s.xvABt};--xv-cd:${rgba(s.xvCard, opa(s.xvCardA))};--c-xvcd:${TC[s.xvCardC]};--c-xvbt:${TC[s.xvBtC]};--c-xv1:${TC[s.xvC1]};--c-xv2:${TC[s.xvC2]}`,
+  vars: s => `--xv-qi:${s.xvQIc};--xv-qb:${s.xvQBt};--xv-ai:${s.xvAIc};--xv-ab:${s.xvABt};--xv-cd:${rgba(s.xvCard, opa(s.xvCardA))};--xv-cd0:${rgba(s.xvCard, 0)};--c-xvcd:${TC[s.xvCardC]};--c-xvbt:${TC[s.xvBtC]};--c-xv1:${TC[s.xvC1]};--c-xv2:${TC[s.xvC2]}`,
   css: {
     shared: `
 .rcv .xv-in{margin:0 auto}
@@ -3335,7 +3450,7 @@ registerModule({
 .rcv .xv-dt summary{display:block;cursor:pointer;list-style:none}
 .rcv .xv-dt summary::-webkit-details-marker{display:none}
 .rcv .xv-pv{position:relative;overflow:hidden}
-.rcv .xv-pv::after{content:'';position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(255,255,255,0),var(--xv-cd))}
+.rcv .xv-pv::after{content:'';position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,var(--xv-cd0),var(--xv-cd))}   /* 카드 색에서 카드 색으로 — 흰색을 섞으면 어두운 카드에 뿌옇게 번진다 */
 .rcv .xv-pv p+p{margin-top:.9em}
 .rcv .xv-bt{display:block;text-align:center;font-weight:700;background:var(--xv-qb);color:var(--c-xvbt)}
 .rcv .xv-r-a .xv-bt{background:var(--xv-ab)}
@@ -3430,84 +3545,11 @@ const NAME = (D[P + 'Title'] || ('노트 영역(' + P + ')')) + ' (영역명 수
 registerModule({
   id: 'note_' + P,
   name: NAME,
+  multi: true,
   group: '노트',
   defaults: D,
   schema: {
-    id: P, t: NAME, d: '아래 제목을 바꾸면 영역 이름도 함께 바뀌어요', use: 'use_' + P,
-    f: [
-      {t:'color', k:P+'Bg', l:'배경색'},
-      {t:'text',  k:P+'Title', l:'제목 (영역명)', h:'여기에 적은 문구가 화면에 영역 제목으로 나와요. 예: 번역가 노트, 서점원 노트'},
-      {t:'area',  k:P+'Body', l:'본문', r:9, h:'빈 줄 = 문단 나눔 · 줄바꿈 위치도 그대로 반영돼요.'},
-      {t:'row', f:[
-        {t:'text',  k:P+'Sign', l:'서명', h:'비워 두면 표시되지 않아요.'},
-        {t:'color', k:P+'SignBg', l:'서명 형광펜 색', h:'배경색과 같게 두면 형광펜 없이 글자만 나와요.'}
-      ]},
-      {t:'tc',    k:P+'C', l:'본문 · 서명 글자색'}
-    ]
-  },
-  render: (s, m, ctx) => ntBlock(s, P, !!(ctx && ctx.prevId && /^note_/.test(ctx.prevId))),
-  cssKey: 'note',
-  css: {
-    shared: `
-.rcv .nt .tt{color:var(--pt)}
-.rcv .nt .bd{color:var(--c-nt);text-align:center}
-.rcv .nt .sg{text-align:center;font-weight:700;color:var(--c-nt)}
-.rcv .nt .sg span{display:inline-block;background:var(--nt-hl,#cde9f9)}
-`,
-    pc: `
-.rcv .nt{padding:112px 0 105px}
-.rcv .nt-d{padding-top:0}
-.rcv .nt-d .dv{margin-bottom:112px}
-.rcv .nt .tt{font-size:40px;line-height:48px}
-.rcv .nt .bd{width:620px;max-width:92%;margin:36px auto 0;font-size:20px;line-height:34px}
-.rcv .nt .bd p+p{margin-top:34px}
-.rcv .nt .sg{margin-top:27px;font-size:20px;line-height:1.6}
-.rcv .nt .sg span{padding:3px 14px}
-`,
-    mo: `
-.rcv .nt{padding:88px 0 92px}
-.rcv .nt-d{padding-top:0}
-.rcv .nt-d .dv{margin-bottom:80px}
-.rcv .nt .tt{font-size:42px;line-height:1.3}
-.rcv .nt .bd{padding:0 8%;font-size:26px;line-height:1.85;margin-top:44px}
-.rcv .nt .bd p+p{margin-top:28px}
-.rcv .nt .sg{margin-top:44px;font-size:26px}
-.rcv .nt .sg span{padding:4px 22px}
-`
-  }
-});
-})();
-
-/* ═══════════════════════════════════════════════════════════════
-   [노트 영역]  id: note_en   (인스턴스: dn=디자이너 노트, en=편집자 노트 · 여러 개 추가 가능)
-   제목 + 본문(가운데 정렬) + 서명(형광펜). 앞에 노트가 있으면 점선 구분선으로 이어 붙음
-   ═══════════════════════════════════════════════════════════════ */
-(function(){
-const P = 'en';
-const D = {
- "enC": "k",
- "use_en": true,
- "enBg": "#fff1dc",
- "enTitle": "편집자 노트",
- "enBody": "『월든』의 특별판을 다시 만들게 되어 감회가 새롭다. 이번 특별판을 두고는 고전의 질감을 살릴지, 현대적으로 재해석할지를 두고 의견이 엇갈렸다. 시안은 현대적 감각으로 재구성한 디자인부터 오리지널 일러스트를 복원한 재판본까지 다양하게 준비되었다.\n\n오래된 책의 숨결과 현대의 독서 경험이 한 권 안에서 자연스럽게 이어지기를 바란다.",
- "enSign": "은행나무출판사 편집자 OOO",
- "enSignBg": "#cde9f9"
-};
-function ntBlock(s, p, divider){
-  return `<div class="sec nt${divider?' nt-d':''}" style="background:${s[p+'Bg']};--c-nt:${TC[s[p+'C']]||TC.k};--nt-hl:${s[p+'SignBg']||'#cde9f9'}">${divider?'<div class="dv"></div>':''}
-  <h3 class="tt">${esc(s[p+'Title'])}</h3><div class="bd">${pHTML(s[p+'Body'])}</div>${s[p+'Sign']?`<p class="sg"><span>${esc(s[p+'Sign'])}</span></p>`:''}</div>`;
-}
-
-/* 표시 이름 — 제목(영역명)을 그대로 바꿔 쓸 수 있는 영역이라 안내를 함께 적는다 */
-const NAME = (D[P + 'Title'] || ('노트 영역(' + P + ')')) + ' (영역명 수정 가능)';
-
-registerModule({
-  id: 'note_' + P,
-  name: NAME,
-  group: '노트',
-  defaults: D,
-  schema: {
-    id: P, t: NAME, d: '아래 제목을 바꾸면 영역 이름도 함께 바뀌어요', use: 'use_' + P,
+    id: P, t: st => ((st && st[P + 'Title'] ? st[P + 'Title'] : (D[P + 'Title'] || '노트 영역')) + ' (영역명 수정 가능)'), d: '아래 제목을 바꾸면 영역 이름도 함께 바뀌어요', use: 'use_' + P,
     f: [
       {t:'color', k:P+'Bg', l:'배경색'},
       {t:'text',  k:P+'Title', l:'제목 (영역명)', h:'여기에 적은 문구가 화면에 영역 제목으로 나와요. 예: 번역가 노트, 서점원 노트'},
@@ -4457,7 +4499,7 @@ function posCSS(p){
   const z = Math.max(1, +p.z||1), x = +p.x, y = +p.y;
   return `width:${+(z*100).toFixed(2)}%;height:${+(z*100).toFixed(2)}%;left:-${+((z-1)*x).toFixed(2)}%;top:-${+((z-1)*y).toFixed(2)}%;object-fit:cover;object-position:${x}% ${y}%`;
 }
-function buildCSS(s, m, mods){
+function buildCSS(s, m, mods, animCss){
   /* 공통(엔진) CSS + 모듈별 CSS. 같은 cssKey 는 한 번만 포함. 모바일은 750px 기준 값을 vw 로 환산 */
   const BASE_SHARED = `
 .rcv{position:relative;font-family:var(--f-body);color:#222;letter-spacing:-.02em;line-height:1.6;word-break:keep-all;overflow-wrap:break-word;overflow-x:hidden;width:100%;text-align:left}
@@ -4475,19 +4517,24 @@ function buildCSS(s, m, mods){
 .rcv .tt{text-align:center;font-weight:700;letter-spacing:-.02em}
 `;
   const BASE_PC = `
-.rcv .dv{height:8px;width:1195px;max-width:96%;margin:0 auto 98px;background:radial-gradient(circle,var(--dot) 4px,transparent 4.5px) 0 0/28px 8px repeat-x}
+.rcv .dv{height:8px;width:1195px;max-width:96%;margin:0 auto 98px;background:radial-gradient(circle,var(--dvc,var(--dot)) 4px,transparent 4.5px) 0 0/28px 8px repeat-x}
+.rcv .dv-line{height:1px;background:var(--dvc,var(--dot))}
+.rcv .dv-short{height:3px;width:80px;border-radius:3px;background:var(--dvc,var(--dot))}
+.rcv .dv-n{height:0;background:none}
 .rcv .sec.end{padding-bottom:60px}
 `;
   const BASE_MO = `
 .rcv{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
-.rcv .dv{height:12px;width:90%;margin:0 auto 80px;background:radial-gradient(circle,var(--dot) 4px,transparent 4.8px) 0 0/28px 12px repeat-x}
+.rcv .dv{height:12px;width:90%;margin:0 auto 80px;background:radial-gradient(circle,var(--dvc,var(--dot)) 4px,transparent 4.8px) 0 0/28px 12px repeat-x}
+.rcv .dv-line{height:2px;background:var(--dvc,var(--dot))}
+.rcv .dv-short{height:5px;width:150px;border-radius:5px;background:var(--dvc,var(--dot))}
+.rcv .dv-n{height:0;background:none}
 .rcv .sec.end{padding-bottom:40px}
 `;
   const seen = new Set(), uniq = mods.filter(x => { const k = x.cssKey || x.id; if(seen.has(k)) return false; seen.add(k); return true; });
   const pick = kind => uniq.map(x => (x.css && x.css[kind]) || '').join('');
   const toVw = css => css.replace(/(-?\d*\.?\d+)px/g, (mm, n) => { const v = parseFloat(n); if(!v) return '0'; if(Math.abs(v) <= 2) return mm; return +(v/(MO_W/100)).toFixed(3) + 'vw'; });
-  const anim = mods.map(x => (x.css && x.css.anim) ? x.css.anim(s, m) : '').join('');
-  return BASE_SHARED + pick('shared') + (m ? toVw(BASE_MO + pick('mo')) : (BASE_PC + pick('pc'))) + anim;
+  return BASE_SHARED + pick('shared') + (m ? toVw(BASE_MO + pick('mo')) : (BASE_PC + pick('pc'))) + (animCss || '');
 }
 
 function nsOf(s){
@@ -4515,13 +4562,26 @@ function nsHtml(h, ns){
 }
 const cmt = v => String(v||'').replace(/--+/g,'-').replace(/[<>]/g,'');
 /* 선택한 순서(S.picked)대로 모듈을 정렬 — 순서 바꾸기 창에서 바꾼 순서가 그대로 적용된다 */
-function orderedMods(){
-  if(!Array.isArray(S.picked)) return MODS.slice();
-  const by = {}; MODS.forEach(m => by[m.id] = m);
-  return S.picked.map(id => by[id]).filter(Boolean);
+function activeInsts(){
+  return instList().filter(x => { const u = x.m.schema && x.m.schema.use; if(u && !x.s[u]) return false; if(x.m.has && !x.m.has(x.s)) return false; return true; });
 }
-function activeMods(s){
-  return orderedMods().filter(m => { const u = m.schema && m.schema.use; if(u && !s[u]) return false; if(m.has && !m.has(s)) return false; return true; });
+/* 복제본마다 애니메이션이 섞이지 않도록 — 선택자 앞에 복제본 클래스를 붙이고 keyframes 이름도 따로 쓴다 */
+function scopeAnim(css, tok){
+  if(!tok || !css) return css;
+  return css.replace(/__NS__-([A-Za-z0-9]+)/g, (mm, n) => '__NS__-' + n + tok).replace(/\.rcv /g, '.rcv .i' + tok + ' ');
+}
+function addClass(h, cls){
+  const i = h.indexOf('>'); if(i < 0) return h;
+  const tag = h.slice(0, i).replace(/(\sclass=")([^"]*)"/, (mm, a2, v) => a2 + v + ' ' + cls + '"');
+  return tag + h.slice(i);
+}
+/* 복제본의 CSS 변수는 영역 자신의 style 에 붙인다 (루트에 몰면 복제본끼리 색이 섞인다) */
+function withVars(h, v){
+  if(!v) return h;
+  const i = h.indexOf('>'); if(i < 0) return h;
+  let tag = h.slice(0, i);
+  tag = /\sstyle="/.test(tag) ? tag.replace(/\sstyle="([^"]*)"/, (mm, a2) => ' style="' + a2 + ';' + v + '"') : tag + ' style="' + v + '"';
+  return tag + h.slice(i);
 }
 function fontLinks(s){
   const need = new Set(['https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;700&display=swap']);
@@ -4564,16 +4624,25 @@ function bgAllCss(s, m){
 }
 function build(mode){
   const s = S, m = mode==='mo', ns = nsOf(s), root = (m?'#evtm-':'#evt-') + ns;
-  const mods = activeMods(s);
+  const insts = activeInsts(), mods = insts.map(x => x.m).filter((x, i, A) => A.indexOf(x) === i);
   const extra = (s.fHeadExtra||'').trim().replace(/["'<>;{}]/g,'');
   const fh = extra ? `'${extra}',${fontOf(s.fHead)[2]}` : fontOf(s.fHead)[2];
   const vars = [`--pt:${s.pt}`, `--dot:${mix(s.pt,'#ffffff',.55)}`, `--f-body:${fontOf(s.fBody)[2]}`, `--f-head:${fh}`].concat(MODS.filter(x => x.vars).map(x => x.vars(s))).join(';');
   const parts = []; let prevId = null;
-  mods.forEach(x => { parts.push(x.render(s, m, {prevId})); prevId = x.id; });
+  const animParts = [];
+  insts.forEach(x => {
+    let h = x.m.render(x.s, m, {prevId});
+    if(x.suf && x.m.vars) h = withVars(h, x.m.vars(x.s));
+    const hasAnim = !!(x.m.css && x.m.css.anim);
+    const tok = (x.m.multi && hasAnim) ? String(x.no) : '';
+    if(tok) h = addClass(h, 'i' + tok);
+    if(hasAnim) animParts.push(scopeAnim(x.m.css.anim(x.s, m), tok));
+    parts.push(h); prevId = x.m.id;
+  });
   if(parts.length) parts[parts.length-1] = parts[parts.length-1].replace('class="sec ', 'class="sec end ');
   /* 전체 배경 — 켜면 각 영역의 인라인 배경색을 걷어 내고 루트에 한 번만 칠한다 (그라데이션이 끊기지 않는다) */
   const bgAll = s.use_bgAll ? bgAllCss(s, m) : '';
-  const css = nsCss(`.rcv{${vars}${bgAll ? ';' + bgAll : ''}}\n` + buildCSS(s, m, mods), ns, root);
+  const css = nsCss(`.rcv{${vars}${bgAll ? ';' + bgAll : ''}}\n` + buildCSS(s, m, mods, animParts.join('')), ns, root);
   let joined = parts.join('\n');
   if(bgAll) joined = joined.replace(/<[^>]+>/g, tag => tag.replace(/(\sstyle=")([^"]*)"/g, (mm, a2, v) => {
     const kept = v.replace(/background\s*:[^;"]*;?/g, '').trim();
@@ -4688,8 +4757,12 @@ function probe(src){
   im.src = src; return null;
 }
 function validate(){
-  const s = S, o = [];
-  MODS.forEach(x => { if(x.validate) x.validate(s, o); });
+  const o = [];
+  instList().forEach(x => {
+    if(!x.m.validate) return;
+    const out = []; x.m.validate(x.s, out);
+    out.forEach(r => o.push(x.suf ? [r[0], '<b>' + esc(instName(x)) + '</b> — ' + r[1]] : r));
+  });
   const pcL = build('pc').length, moL = build('mo').length;
   o.push(['g',`HTML 용량 — PC <b>${kb(pcL)}</b> · 모바일 <b>${kb(moL)}</b>`]);
   o.push(['g',`네임스페이스 — PC <b>#evt-${nsOf(S)}</b> · 모바일 <b>#evtm-${nsOf(S)}</b> · 클래스 <b>.${nsOf(S)}-*</b>`]);
@@ -4708,8 +4781,9 @@ function renderLogs(){
 }
 
 /* ═══════ 편집 화면 ═══════ */
-function fHTML(f){
-  const k = f.k, v = S[k];
+function fHTML(f, suf){
+  suf = suf || '';
+  const k = f.k ? f.k + suf : f.k, v = S[k];
   const hint = f.h ? `<div class="hint">${f.h}</div>` : '';
   switch(f.t){
     case 'text':  return `<div class="f"><label>${f.l}</label><input type="text" data-k="${k}" value="${escA(v)}" placeholder="${escA(f.ph||'')}">${hint}</div>`;
@@ -4718,13 +4792,13 @@ function fHTML(f){
     case 'tc':    return `<div class="f"><label>${f.l}</label><div class="sg" style="margin:0" data-tcg="${k}"><button type="button" class="tcb${v==='w'?' on':''}" data-tc="${k}:w"><i style="background:#fff"></i>흰색</button><button type="button" class="tcb${v==='k'?' on':''}" data-tc="${k}:k"><i style="background:#222"></i>검정</button></div></div>`;
     case 'sel':   return `<div class="f"><label>${f.l}</label><select data-k="${k}">${f.o.map(([val,lb]) => `<option value="${escA(val)}"${v===val?' selected':''}>${esc(lb)}</option>`).join('')}</select>${hint}</div>`;
     case 'sw':    return `<div class="f"><div class="bar"><label class="sw" style="margin:0"><input type="checkbox" data-k="${k}"${v?' checked':''}><i></i></label><span class="lb" style="margin:0">${f.l}</span></div>${hint}</div>`;
-    case 'row':   return `<div class="row2">${f.f.map(fHTML).join('')}</div>`;
-    case 'det':   return `<details class="det"><summary>${f.l}</summary>${f.f.map(fHTML).join('')}</details>`;
+    case 'row':   return `<div class="row2">${f.f.map(x => fHTML(x, suf)).join('')}</div>`;
+    case 'det':   return `<details class="det"><summary>${f.l}</summary>${f.f.map(x => fHTML(x, suf)).join('')}</details>`;
     case 'img':   return `<div class="f" data-imgf="${k}"><label>${f.l}</label>
-      <div class="im-url"><span class="th"></span><input type="url" data-k="${k}Url" value="${escA(S[k+'Url'])}" placeholder="https://contents.kyobobook.co.kr/pmtn/..."></div>
+      <div class="im-url"><span class="th"></span><input type="url" data-k="${f.k}Url${suf}" value="${escA(S[f.k+'Url'+suf]||'')}" placeholder="https://contents.kyobobook.co.kr/pmtn/..."></div>
       <div class="hint">CDN에 올린 이미지 주소(URL)를 붙여넣으세요.${f.sz?' '+f.sz:''}</div>
       ${f.adj?`<div class="bar" style="margin-top:10px"><button type="button" class="pill" data-adj="${f.adj}">표시 영역 조정 (PC · 모바일)</button><span class="hint" style="margin:0">보여 줄 부분을 직접 고를 수 있어요.</span></div>`:''}</div>`;
-    case 'custom': return f.render ? f.render() : '';
+    case 'custom': return f.render ? f.render(suf) : '';
   }
   return '';
 }
@@ -4735,10 +4809,15 @@ function buildForm(){
     <div class="hint">영역 제목과 **강조 문구**에 쓰여요.</div></div>
     ${FM.map(fHTML).join('')}
     <details class="det"><summary>CMS 등록 정보 · 네임스페이스 접두어 ~ CDN 폴더 경로 (필요시 펼치기)</summary>${CM.map(fHTML).join('')}</details></div></div>` +
-  orderedMods().filter(m => m.schema).map((m, i) => Object.assign({n: i+1}, m.schema)).map(c => `<div class="card${c.use && !S[c.use]?' off':''}" id="card_${c.id}">
-    <div class="ch" data-toggle><span class="no">${c.n}</span><h2>${c.t}</h2>${c.tag?`<span class="badge">${c.tag}</span>`:''}<span class="ds">${c.d||''}</span><span class="sp"></span>
-      ${c.use?`<label class="sw" title="이 영역 사용"><input type="checkbox" data-k="${c.use}"${S[c.use]?' checked':''}><i></i></label>`:''}<span class="chev"></span></div>
-    <div class="cb">${c.f.map(fHTML).join('')}</div></div>`).join('');
+  instList().filter(x => x.m.schema).map((x, i) => {
+    const c = x.m.schema, uk = c.use ? c.use + x.suf : '';
+    return `<div class="card${uk && !S[uk]?' off':''}" id="card_${c.id}${x.suf.replace('#','-')}">
+    <div class="ch" data-toggle><span class="no">${i+1}</span><h2>${esc(instName(x))}</h2>${c.tag?`<span class="badge">${c.tag}</span>`:''}<span class="ds">${c.d||''}</span><span class="sp"></span>
+      ${x.m.multi?`<button type="button" class="mini w" data-dup="${escA(x.id)}" title="이 영역을 설정까지 그대로 하나 더">복제</button>`:''}
+      ${x.suf?`<button type="button" class="mini x" data-del="${escA(x.id)}" title="이 복제본 삭제">✕</button>`:''}
+      ${uk?`<label class="sw" title="이 영역 사용"><input type="checkbox" data-k="${uk}"${S[uk]?' checked':''}><i></i></label>`:''}<span class="chev"></span></div>
+    <div class="cb">${c.f.map(f => fHTML(f, x.suf)).join('')}</div></div>`;
+  }).join('');
   $$('[data-imgf]').forEach(w => syncImg(w.dataset.imgf));
   MODS.forEach(x => { if(x.afterForm) x.afterForm(); });
   renderOrder();
@@ -4804,6 +4883,12 @@ window.addEventListener('pagehide', () => { S._t = Date.now(); try{ localStorage
 document.addEventListener('visibilitychange', () => { if(document.hidden) saveNow(); });
 function fixState(){
   MODS.forEach(x => { if(x.fixState) x.fixState(S); });
+  /* 복제본은 꼬리표 붙은 값으로 한 번 더 */
+  instList().forEach(x => {
+    if(!x.suf || !x.m.fixState) return;
+    const v = viewOf(x.m, x.suf); x.m.fixState(v);
+    for(const k in (x.m.defaults || {})) S[k + x.suf] = v[k];
+  });
 }
 function migrate(d){
   MODS.forEach(x => { if(x.migrate) d = x.migrate(d) || d; });
@@ -4992,10 +5077,10 @@ $('#mdSeg').addEventListener('click', e => {
 /* ═══════ 영역 순서 바꾸기 ═══════ */
 function renderOrder(){
   const box = $('#ordList'); if(!box) return;
-  const L = orderedMods();
+  const L = instList();
   $('#cardOrder').classList.toggle('hide', L.length < 2);
-  box.innerHTML = L.map((m, i) => `<div class="gi"><span class="no2">${i+1}</span>
-    <span class="gn" style="font-weight:700;color:var(--ink)">${esc(m.name || m.id)}</span>
+  box.innerHTML = L.map((x, i) => `<div class="gi"><span class="no2">${i+1}</span>
+    <span class="gn" style="font-weight:700;color:var(--ink)">${esc(instName(x))}</span>
     <button type="button" class="mini" data-ord="up:${i}" title="위로"${i === 0 ? ' disabled' : ''}>↑</button>
     <button type="button" class="mini" data-ord="dn:${i}" title="아래로"${i === L.length-1 ? ' disabled' : ''}>↓</button></div>`).join('');
 }
@@ -5014,12 +5099,20 @@ function renderPick(){
   const box = $('#pickList'); if(!box) return;
   const cur = Array.isArray(S.picked) ? S.picked : MODS.map(m => m.id);
   const by = {};
-  MODS.forEach(m => { const g = PICK_GROUPS.indexOf(m.group) > -1 ? m.group : '기타'; (by[g] = by[g] || []).push(m); });
+  /* 원본 + 이미 만들어 둔 복제본을 한 줄씩 */
+  const rows = [];
+  MODS.forEach(m => {
+    rows.push({m, id: m.id, suf: '', no: 1});
+    cur.filter(id => baseOf(id) === m.id && sufOf(id)).forEach((id, i) => rows.push({m, id, suf: sufOf(id), no: i + 2}));
+  });
+  rows.forEach(r => { r.s = viewOf(r.m, r.suf); r.no = r.no || 1; });
+  nameAll(rows);
+  rows.forEach(r => { const g = PICK_GROUPS.indexOf(r.m.group) > -1 ? r.m.group : '기타'; (by[g] = by[g] || []).push(r); });
   box.innerHTML = PICK_GROUPS.filter(g => by[g]).map(g => `<div class="pkg" data-grp="${escA(g)}">
     <div class="pkgh"><span class="pkgt">${esc(g)}</span><span class="pkgn"></span><span class="sp"></span>
       <button type="button" class="mini w" data-gall="${escA(g)}">모두</button></div>
-    ${by[g].map(m => `<label class="pk"><input type="checkbox" data-pick="${escA(m.id)}" data-g="${escA(g)}"${cur.indexOf(m.id) > -1 ? ' checked' : ''}>
-      <span class="pkb"><span class="pkt">${esc(m.name || m.id)}</span>${m.desc ? `<span class="pkd">${esc(m.desc)}</span>` : (m.schema && m.schema.d ? `<span class="pkd">${esc(m.schema.d)}</span>` : '')}</span></label>`).join('')}
+    ${by[g].map(r => `<div class="pkr"><label class="pk"><input type="checkbox" data-pick="${escA(r.id)}" data-g="${escA(g)}"${cur.indexOf(r.id) > -1 ? ' checked' : ''}>
+      <span class="pkb"><span class="pkt">${esc(instName(r))}</span>${r.m.desc ? `<span class="pkd">${esc(r.m.desc)}</span>` : (r.m.schema && r.m.schema.d ? `<span class="pkd">${esc(r.m.schema.d)}</span>` : '')}</span></label>${r.m.multi && !r.suf ? `<button type="button" class="mini w pkadd" data-padd="${escA(r.m.id)}" title="같은 영역을 하나 더 만들기">+ 하나 더</button>` : ''}</div>`).join('')}
   </div>`).join('');
   pickCount();
 }
@@ -5058,6 +5151,46 @@ $('#pickGo').addEventListener('click', () => {
   S.picked = prev.filter(id => ids.indexOf(id) > -1).concat(ids.filter(id => prev.indexOf(id) < 0)); showPick(false); buildForm(); saveNow(); setTab(MQ.matches ? 'prev' : 'edit');
 });
 $$('#bPick,#bPick2').forEach(b => b.addEventListener('click', () => showPick(true)));
+
+/* 편집 화면 — 영역 복제 / 복제본 삭제 */
+document.addEventListener('click', e => {
+  const dup = e.target.closest('[data-dup]');
+  if(dup){
+    const from = dup.dataset.dup, m = modOf(from);
+    const cur = Array.isArray(S.picked) ? S.picked.slice() : MODS.map(x => x.id);
+    if(cur.filter(id => baseOf(id) === m.id).length >= 8){ toast('같은 영역은 8개까지 만들 수 있어요.'); return; }
+    const nid = addInst(m.id, sufOf(from));
+    cur.splice(cur.indexOf(from) + 1, 0, nid);   /* 복제한 영역 바로 아래에 */
+    S.picked = cur; buildForm(); sched(); saveNow();
+    toast('바로 아래에 복제했어요. 내용을 고쳐서 쓰세요.');
+    const c = document.getElementById('card_' + (m.schema ? m.schema.id : m.id) + sufOf(nid).replace('#','-'));
+    if(c) c.scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  const del = e.target.closest('[data-del]');
+  if(del){
+    const id = del.dataset.del, m = modOf(id), suf = sufOf(id);
+    if(!suf) return;
+    if(!confirm('이 복제본을 삭제할까요? 적어 두신 내용도 함께 지워져요.')) return;
+    S.picked = (S.picked || []).filter(x => x !== id);
+    for(const k in (m.defaults || {})) delete S[k + suf];
+    buildForm(); sched(); saveNow(); toast('삭제했어요.');
+  }
+});
+/* 영역 고르기 — + 하나 더 */
+$('#pickList').addEventListener('click', e => {
+  const b = e.target.closest('[data-padd]'); if(!b) return;
+  const base = b.dataset.padd;
+  const cur = Array.isArray(S.picked) ? S.picked.slice() : MODS.map(x => x.id);
+  if(cur.filter(id => baseOf(id) === base).length >= 8){ toast('같은 영역은 8개까지 만들 수 있어요.'); return; }
+  /* 화면에서 체크해 둔 상태를 잃지 않도록 먼저 반영한다 */
+  const on = $$('#pickList input').filter(i => i.checked).map(i => i.dataset.pick);
+  const keep = cur.filter(id => on.indexOf(id) > -1).concat(on.filter(id => cur.indexOf(id) < 0));
+  const nid = addInst(base, undefined);
+  const at = keep.map(baseOf).lastIndexOf(base);
+  keep.splice(at < 0 ? keep.length : at + 1, 0, nid);
+  S.picked = keep; renderPick(); saveNow();
+});
 
 /* 시작 */
 load().then(() => { buildForm(); setSaveStatus(true, '불러옴'); setTab('edit'); showPick(!Array.isArray(S.picked) && MODS.length > 1); });
