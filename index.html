@@ -473,7 +473,7 @@ function cfBlock(s, m){
     : `linear-gradient(${s.cfDir === 'r' ? '135deg' : s.cfDir === 'u' ? '0deg' : '180deg'},${s.cfBg1} 0%,${s.cfBg2} 100%)`;
   const tx = `<div class="cf-tx">
     ${lines(s.cfSub).length ? `<p class="cf-sub">${lines(s.cfSub).map(esc).join('<br>')}</p>` : ''}
-    ${lines(s.cfTitle).length ? `<h2 class="tt cf-tt">${lines(s.cfTitle).map(esc).join('<br>')}</h2>` : ''}
+    ${lines(s.cfTitle).length ? `<h2 class="tt cf-tt cf-e${s.cfEm || 'n'}">${lines(s.cfTitle).map(l => `<span class="cf-k">${esc(l)}</span>`).join('<br>')}</h2>` : ''}
     ${paras(s.cfDesc).length ? `<div class="cf-ds">${pHTML(s.cfDesc)}</div>` : ''}
   </div>`;
   const wall = B.length
@@ -491,7 +491,7 @@ registerModule({
   defaults: {
     use_cf: true, cfBg1: '#5b7cf0', cfBg2: '#9d63d8', cfDir: 'r',
     cfSub: '', cfTitle: '한 해의 책을 돌아보며', cfDesc: '교보문고가 선택한 책부터 독자들이 많이 찾은 책까지\n**올해를 함께한 책들을 한자리에 모았습니다.**',
-    cfBooks: '', cfC: 'w', cfH: 'm', cfSpeed: 'm', cfVeil: '76', use_cfLink: false
+    cfBooks: '', cfC: 'w', cfEm: 'n', cfEmC: '#ffd84d', cfH: 'm', cfSpeed: 'm', cfVeil: '76', use_cfLink: false
   },
   schema: {
     id: 'cf', t: '표지 흐름 헤더',
@@ -504,6 +504,10 @@ registerModule({
         {t:'tc', k:'cfC', l:'글자색'}
       ]},
       {t:'area', k:'cfSub', l:'윗줄 문구', r:2, h:'제목 위 작은 글씨예요. 비워 두면 표시되지 않아요.'},
+      {t:'row', f:[
+        {t:'sel', k:'cfEm', l:'제목 강조', o:[['n','없음'],['h','형광펜'],['u','밑줄']]},
+        {t:'color', k:'cfEmC', l:'강조색', when: s => s.cfEm !== 'n', h:'형광펜은 이 색이 투명도 50% 로 깔리고, 밑줄은 고른 색 그대로 들어가요.'}
+      ]},
       {t:'area', k:'cfTitle', l:'제목', r:2, h:'줄바꿈 = 줄 나눔 · 비워 두면 표시되지 않아요.'},
       {t:'area', k:'cfDesc', l:'설명', r:3, h:'빈 줄 = 문단 나눔 · **문구**로 감싸면 굵게 · 비워 두면 표시되지 않아요.'},
       {t:'area', k:'cfBooks', l:'흐를 표지', r:7, ph: CF_PH,
@@ -521,13 +525,19 @@ registerModule({
   vars: s => {
     /* 가림막 색은 글씨 색에 자동 매칭 — 흰 글씨엔 어두운 막, 검정 글씨엔 밝은 막 */
     const v = s.cfC === 'k' ? '#ffffff' : '#000000', a = opa(s.cfVeil, 76);
-    return `--c-cf:${TC[s.cfC] || TC.w};--cf-v1:${rgba(v, a)};--cf-v2:${rgba(v, +(a * .52).toFixed(3))}`;
+    const em = s.cfEmC || '#ffd84d';
+    /* 형광펜은 늘 반투명 50% — 글자가 묻히지 않는다. 밑줄은 고른 색 그대로 */
+    return `--cf-em:${em};--cf-emh:${rgba(em, .5)};--c-cf:${TC[s.cfC] || TC.w};--cf-v1:${rgba(v, a)};--cf-v2:${rgba(v, +(a * .52).toFixed(3))}`;
   },
   css: {
     shared: `
 .rcv .cf{position:relative;overflow:hidden}
 .rcv .cf-in{position:relative;margin:0 auto;height:100%;display:flex;align-items:center}
 .rcv .cf-tt{color:var(--c-cf)}
+/* 강조는 글자 길이에 맞춰 — 줄바꿈돼도 각 줄에 똑같이 */
+.rcv .cf-k{-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.rcv .cf-eh .cf-k{box-shadow:inset 0 -.58em 0 var(--cf-emh);padding:0 .08em}
+.rcv .cf-eu .cf-k{box-shadow:0 .1em 0 var(--cf-em)}
 .rcv .cf-sub{color:var(--c-cf);opacity:.82;letter-spacing:.1em;font-weight:700}
 .rcv .cf-ds{color:var(--c-cf);opacity:.88;line-height:1.8}
 .rcv .cf-ds b{font-weight:800}
@@ -535,7 +545,8 @@ registerModule({
 .rcv .cf-fade{height:100%;overflow:hidden;
   -webkit-mask-image:linear-gradient(180deg,transparent,#000 13%,#000 87%,transparent);
   mask-image:linear-gradient(180deg,transparent,#000 13%,#000 87%,transparent)}
-.rcv .cf-cols{display:flex;height:100%}
+/* 남는 폭을 좌우로 똑같이 나눠 가진다 — 한쪽만 붙어 보이지 않게 */
+.rcv .cf-cols{display:flex;height:100%;justify-content:center}
 .rcv .cf-col{display:flex;flex-direction:column;flex:none}
 .rcv .cf-it{display:block}
 .rcv .cf-cv{display:block;overflow:hidden;border-radius:3px;background:rgba(255,255,255,.14);
@@ -559,7 +570,7 @@ registerModule({
 .rcv .cf-wall{right:0;width:50%;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 24%);
   mask-image:linear-gradient(90deg,transparent,#000 24%)}
-.rcv .cf-col{margin-right:24px}
+.rcv .cf-cols{gap:24px}
 .rcv .cf-cv{width:276px;height:394px;margin-bottom:24px}
 `,
     mo: `
@@ -575,7 +586,7 @@ registerModule({
 .rcv .cf-ds p+p{margin-top:.7em}
 /* 모바일은 표지가 영역 전체를 채우고 그 위에 가림막 */
 .rcv .cf-wall{left:0;right:0}
-.rcv .cf-col{margin-right:10px}
+.rcv .cf-cols{gap:10px}
 .rcv .cf-cv{width:140px;height:200px;margin-bottom:10px}
 `,
     anim(s, m){
