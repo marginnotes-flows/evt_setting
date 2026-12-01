@@ -407,13 +407,15 @@ function instList(){
   return nameAll(out);
 }
 /* 화면에 보여 줄 이름 — 제목을 바꿔 쓰는 영역(노트)은 schema.t 가 함수다 */
-function rawName(x){
+/* 영역 고르기에서는 영역 이름(m.name), 편집·순서에서는 적어 넣은 제목을 보여 준다 */
+function rawName(x, pick){
+  if(pick) return x.m.name || x.m.id;
   const t = x.m.schema && x.m.schema.t;
   return (typeof t === 'function' ? t(x.s) : null) || x.m.name || x.m.id;
 }
 /* 같은 이름이 둘 이상일 때만 뒤에 번호를 붙인다 (노트처럼 제목을 바꿔 쓰면 번호가 필요 없다) */
-function nameAll(L){
-  const cnt = {}; L.forEach(x => { x._nm = rawName(x); cnt[x._nm] = (cnt[x._nm] || 0) + 1; });
+function nameAll(L, pick){
+  const cnt = {}; L.forEach(x => { x._nm = rawName(x, pick); cnt[x._nm] = (cnt[x._nm] || 0) + 1; });
   const seen = {};
   L.forEach(x => { seen[x._nm] = (seen[x._nm] || 0) + 1; x.name = cnt[x._nm] > 1 ? x._nm + ' ' + seen[x._nm] : x._nm; });
   return L;
@@ -421,6 +423,199 @@ function nameAll(L){
 function instName(x){ return x.name || rawName(x); }
 
 /* ── 기본값 (맞춤법 검수 완료된 샘플 문구) ── */
+/* ═══════════════════════════════════════════════════════════════
+   [표지 흐름 헤더]  id: cover_flow
+   표지가 천천히 흐르는 헤더.
+   PC — 오른쪽에만 표지가 세로로 흐르고 글은 왼쪽 (번잡하지 않게)
+   모바일 — 표지가 영역 전체를 채우고 그 위에 반투명 막, 글은 가운데
+   표지는 ISBN 한 줄씩. 엑셀에서 복사해 붙여넣어도 된다(engine 의 bookRow)
+   PC 3000px(중앙 1195px 안에 글) · 모바일 750px
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+const CF_MAX = 40;
+const CF_PH = 'ISBN | 판매상품ID(선택)';
+const PC_COL = 9, MO_COL = 5, PER = 6;      /* 열 수 · 한 열에 담는 표지 수 */
+function cfBooks(t){
+  return lines(t).map(bookRow).filter(b => b.isbn).slice(0, CF_MAX);
+}
+function cfCover(b){
+  const v = String(b.isbn || '').trim();
+  if(/:\/\//.test(v)) return v;
+  const d = v.replace(/[^0-9]/g, '');
+  return /^\d{10,13}$/.test(d) ? `https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/${d}.jpg` : '';
+}
+function cfLink(b){
+  const v = String(b.pid || '').trim();
+  if(/:\/\//.test(v)) return v;
+  return /^[Ss]\d{6,}$/.test(v) ? `https://product.kyobobook.co.kr/detail/${v.toUpperCase()}` : '';
+}
+const cfHas = s => lines(s.cfTitle).length > 0 || lines(s.cfSub).length > 0 ||
+  paras(s.cfDesc).length > 0 || cfBooks(s.cfBooks).length > 0;
+
+/* 표지 한 장 — 링크가 있으면 눌러서 상품 페이지로 */
+function cfOne(b, s){
+  const cov = cfCover(b), lk = s.use_cfLink ? cfLink(b) : '';
+  const inner = `<span class="cf-cv">${cov ? `<img src="${escA(cov)}" alt="">` : ''}</span>`;
+  return lk ? `<a class="cf-it" href="${escA(lk)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+            : `<span class="cf-it">${inner}</span>`;
+}
+/* 열 하나 — 같은 묶음을 두 벌 이어 붙여야 끊김 없이 돈다 */
+function cfCol(B, s, start, n, dir){
+  const one = Array.from({length: PER}, (_, k) => cfOne(B[(start + k * n) % B.length], s)).join('');
+  return `<span class="cf-col cf-${dir}">${one}${one}</span>`;
+}
+function cfWall(B, s, cols){
+  return Array.from({length: cols}, (_, i) =>
+    cfCol(B, s, i * PER, 1, i % 2 ? 'dn' : 'up')).join('');
+}
+function cfBlock(s, m){
+  const B = cfBooks(s.cfBooks);
+  const bg = s.cfBg1 === s.cfBg2 ? s.cfBg1
+    : `linear-gradient(${s.cfDir === 'r' ? '135deg' : s.cfDir === 'u' ? '0deg' : '180deg'},${s.cfBg1} 0%,${s.cfBg2} 100%)`;
+  const tx = `<div class="cf-tx">
+    ${lines(s.cfSub).length ? `<p class="cf-sub">${lines(s.cfSub).map(esc).join('<br>')}</p>` : ''}
+    ${lines(s.cfTitle).length ? `<h2 class="tt cf-tt">${lines(s.cfTitle).map(esc).join('<br>')}</h2>` : ''}
+    ${paras(s.cfDesc).length ? `<div class="cf-ds">${pHTML(s.cfDesc)}</div>` : ''}
+    ${lines(s.cfDate).length ? `<p class="cf-dt">${lines(s.cfDate).map(esc).join('<br>')}</p>` : ''}
+  </div>`;
+  const wall = B.length
+    ? `<div class="cf-wall"><div class="cf-fade"><div class="cf-cols">${cfWall(B, s, m ? MO_COL : PC_COL)}</div></div></div>`
+    : '';
+  const veil = (m && B.length) ? '<div class="cf-veil"></div>' : '';
+  return `<div class="sec cf cf-h${s.cfH}" style="background:${bg}">
+  ${wall}${veil}<div class="cf-in">${tx}</div>
+</div>`;
+}
+registerModule({
+  id: 'cover_flow',
+  name: '표지 흐름 헤더',
+  group: '헤더',
+  defaults: {
+    use_cf: true, cfBg1: '#5b7cf0', cfBg2: '#9d63d8', cfDir: 'r',
+    cfSub: '', cfTitle: '한 해의 책을 돌아보며', cfDesc: '교보문고가 선택한 책부터 독자들이 많이 찾은 책까지\n**올해를 함께한 책들을 한자리에 모았습니다.**',
+    cfDate: '', cfBooks: '', cfH: 'm', cfSpeed: 'm', cfVeil: '76', use_cfLink: false
+  },
+  schema: {
+    id: 'cf', t: '표지 흐름 헤더',
+    d: 'PC는 오른쪽에 표지가 흐르고 글은 왼쪽, 모바일은 표지 위에 글',
+    use: 'use_cf',
+    f: [
+      {t:'row', f:[{t:'color', k:'cfBg1', l:'배경색 ①'}, {t:'color', k:'cfBg2', l:'배경색 ②'}]},
+      {t:'sel', k:'cfDir', l:'그라데이션 방향', o:[['d','위 → 아래'],['u','아래 → 위'],['r','왼쪽 위 → 오른쪽 아래']], h:'두 색을 같게 하면 단색이에요. 글자는 흰색으로 들어가니 어두운 색이 잘 어울려요.'},
+      {t:'area', k:'cfSub', l:'윗줄 문구', r:2, h:'제목 위 작은 글씨예요. 비워 두면 표시되지 않아요.'},
+      {t:'area', k:'cfTitle', l:'제목', r:2, h:'줄바꿈 = 줄 나눔 · 비워 두면 표시되지 않아요.'},
+      {t:'area', k:'cfDesc', l:'설명', r:3, h:'빈 줄 = 문단 나눔 · **문구**로 감싸면 굵게 · 비워 두면 표시되지 않아요.'},
+      {t:'area', k:'cfDate', l:'기간 안내', r:2, h:'맨 아래 작은 글씨로 들어가요. 비워 두면 표시되지 않아요.'},
+      {t:'area', k:'cfBooks', l:'흐를 표지', r:7, ph: CF_PH,
+        h:`한 줄에 한 권 <span class="badge">최대 ${CF_MAX}권</span> · ISBN 만 있으면 돼요<br>${CF_PH}<br>엑셀에서 복사한 줄을 그대로 붙여넣어도 돼요. 칸 순서는 달라도 알아서 찾아요.<br><b>스무 권 안팎</b>이면 반복이 거의 티 나지 않아요.`},
+      {t:'det', l:'흐름 설정', f:[
+        {t:'sel', k:'cfSpeed', l:'흐르는 속도', o:[['s','느리게'],['m','보통'],['f','조금 빠르게']], h:'마우스를 올리면 멈춰요.'},
+        {t:'sel', k:'cfH', l:'영역 높이', o:[['s','낮게'],['m','보통'],['l','높게']]},
+        {t:'text', k:'cfVeil', l:'모바일 가림막 진하기 (%)', ph:'76', h:'모바일은 표지 위에 글이 얹혀요. 높일수록 표지가 흐려지고 글이 또렷해져요.'},
+        {t:'sw', k:'use_cfLink', l:'표지를 누르면 상품 페이지로', h:'판매상품ID를 함께 넣으셨을 때만 동작해요. 흐르는 중이라 누르기 어려울 수 있어요.'}
+      ]}
+    ]
+  },
+  has: s => cfHas(s),
+  render: (s, m) => cfBlock(s, m),
+  /* 가림막은 배경색을 어둡게 깐 색 — 어떤 배경을 고르셔도 자연스럽게 겹친다 */
+  vars: s => {
+    const d = mix(s.cfBg1, '#000000', .5), a = opa(s.cfVeil, 76);
+    return `--cf-v1:${rgba(d, a)};--cf-v2:${rgba(d, +(a * .52).toFixed(3))}`;
+  },
+  css: {
+    shared: `
+.rcv .cf{position:relative;overflow:hidden}
+.rcv .cf-in{position:relative;margin:0 auto;height:100%;display:flex;align-items:center}
+.rcv .cf-tt{color:#fff}
+.rcv .cf-sub{color:rgba(255,255,255,.8);letter-spacing:.1em;font-weight:700}
+.rcv .cf-ds{color:rgba(255,255,255,.88);line-height:1.8}
+.rcv .cf-ds b{color:#fff;font-weight:800}
+.rcv .cf-dt{color:rgba(255,255,255,.6)}
+.rcv .cf-wall{position:absolute;top:0;bottom:0}
+.rcv .cf-fade{height:100%;overflow:hidden;
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 13%,#000 87%,transparent);
+  mask-image:linear-gradient(180deg,transparent,#000 13%,#000 87%,transparent)}
+.rcv .cf-cols{display:flex;height:100%}
+.rcv .cf-col{display:flex;flex-direction:column;flex:none}
+.rcv .cf-it{display:block}
+.rcv .cf-cv{display:block;overflow:hidden;border-radius:3px;background:rgba(255,255,255,.14);
+  box-shadow:0 6px 16px rgba(20,20,45,.3)}
+.rcv .cf-cv img{display:block;width:100%;height:100%;object-fit:cover}
+.rcv .cf-veil{position:absolute;left:0;right:0;top:0;bottom:0;
+  background:radial-gradient(ellipse 74% 58% at 50% 50%,var(--cf-v1) 0 38%,var(--cf-v2) 100%)}
+`,
+    pc: `
+.rcv .cf-hs{height:520px}
+.rcv .cf-hm{height:640px}
+.rcv .cf-hl{height:760px}
+.rcv .cf-in{width:1195px}
+.rcv .cf-tx{width:560px}
+.rcv .cf-sub{font-size:16px}
+.rcv .cf-tt{font-size:46px;line-height:1.3;margin-top:16px}
+.rcv .cf-ds{font-size:19px;margin-top:22px}
+.rcv .cf-ds p+p{margin-top:.7em}
+.rcv .cf-dt{font-size:16px;margin-top:26px}
+/* 오른쪽 절반에만 표지가 흐른다 — 왼쪽은 글만 남아 번잡하지 않다 */
+.rcv .cf-wall{right:0;width:50%;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 24%);
+  mask-image:linear-gradient(90deg,transparent,#000 24%)}
+.rcv .cf-col{margin-right:18px}
+.rcv .cf-cv{width:152px;height:217px;margin-bottom:18px}
+`,
+    mo: `
+.rcv .cf-hs{height:600px}
+.rcv .cf-hm{height:720px}
+.rcv .cf-hl{height:860px}
+.rcv .cf-in{width:84%}
+.rcv .cf-tx{width:100%;text-align:center}
+.rcv .cf-sub{font-size:22px}
+.rcv .cf-tt{font-size:46px;line-height:1.32;margin-top:14px}
+.rcv .cf-ds{font-size:26px;margin-top:20px}
+.rcv .cf-ds p+p{margin-top:.7em}
+.rcv .cf-dt{font-size:22px;margin-top:22px}
+/* 모바일은 표지가 영역 전체를 채우고 그 위에 가림막 */
+.rcv .cf-wall{left:0;right:0}
+.rcv .cf-col{margin-right:10px}
+.rcv .cf-cv{width:140px;height:200px;margin-bottom:10px}
+`,
+    anim(s, m){
+      if(!cfBooks(s.cfBooks).length) return '';
+      const per = {s: 9, m: 7, f: 5}[s.cfSpeed] || 7;
+      const base = per * PER;                       /* 한 열이 한 바퀴 도는 시간 */
+      const cols = m ? MO_COL : PC_COL;
+      let css = `
+@-webkit-keyframes __NS__-cfup{from{-webkit-transform:translateY(0)}to{-webkit-transform:translateY(-50%)}}
+@keyframes __NS__-cfup{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+@-webkit-keyframes __NS__-cfdn{from{-webkit-transform:translateY(-50%)}to{-webkit-transform:translateY(0)}}
+@keyframes __NS__-cfdn{from{transform:translateY(-50%)}to{transform:translateY(0)}}
+.rcv .cf-up{-webkit-animation:__NS__-cfup linear infinite;animation:__NS__-cfup linear infinite}
+.rcv .cf-dn{-webkit-animation:__NS__-cfdn linear infinite;animation:__NS__-cfdn linear infinite}
+`;
+      /* 열마다 조금씩 다른 속도 — 나란히 움직이면 벽처럼 보인다 */
+      for(let i = 0; i < cols; i++){
+        const d = +(base * (1 + i * 0.09)).toFixed(1);
+        css += `.rcv .cf-col:nth-child(${i + 1}){-webkit-animation-duration:${d}s;animation-duration:${d}s}\n`;
+      }
+      css += `@media (hover:hover){.rcv .cf:hover .cf-col{-webkit-animation-play-state:paused;animation-play-state:paused}}\n`;
+      return css;
+    }
+  },
+  validate(s, o){
+    if(!s.use_cf) return;
+    if(!cfHas(s)){ o.push(['i', '표지 흐름 헤더가 비어 있어 표시되지 않아요.']); return; }
+    const B = cfBooks(s.cfBooks);
+    if(!B.length){ o.push(['w', '표지 흐름 헤더에 넣은 표지가 없어 글만 나와요.']); return; }
+    if(B.length < 8) o.push(['i', `표지가 ${B.length}권이라 같은 표지가 자주 돌아와요. 열다섯 권 이상을 권해 드려요.`]);
+    const no = B.filter(b => !cfCover(b)).length;
+    if(no) o.push(['w', `표지 흐름 헤더의 ${no}줄은 ISBN 을 읽지 못해 빈칸으로 나와요.`]);
+    if(s.use_cfLink && !B.filter(b => cfLink(b)).length)
+      o.push(['i', '표지를 누르면 이동하도록 켜 두셨지만 판매상품ID가 없어 눌러도 움직이지 않아요.']);
+    if(lines(s.cfBooks).length > CF_MAX) o.push(['i', `표지는 ${CF_MAX}권까지 들어가고 나머지는 빠져요.`]);
+  }
+});
+})();
+
 /* ═══════════════════════════════════════════════════════════════
    [텍스트 헤더]  id: header_text
    이미지 없이 글자만으로 만드는 단순 헤더
@@ -2885,7 +3080,7 @@ registerModule({
 })();
 
 /* ═══════════════════════════════════════════════════════════════
-   [추천해요 영역]  id: recommend
+   [목록형 텍스트 영역]  id: recommend  (옛 이름: 추천해요 영역)
    점선 구분선 + 제목 + 불릿 목록 (**강조** → 포인트 컬러)
    ═══════════════════════════════════════════════════════════════ */
 (function(){
@@ -2898,8 +3093,8 @@ function rcBlock(s){
 
 registerModule({
   id: 'recommend',
-  name: '추천해요 영역',
-  group: '추천 · 후기',
+  name: '목록형 텍스트 영역',
+  group: '노트',
   defaults: {
  "rcC": "k",
  "use_rc": true,
@@ -2912,8 +3107,8 @@ registerModule({
 },
   schema: {
  "id": "rc",
- "t": "추천해요",
- "d": "이런 분들께 추천해요",
+ "t": "목록형 텍스트",
+ "d": "추천 사유, 유의 사항 작성 등에 사용",
  "use": "use_rc",
  "f": [
   {
@@ -3006,7 +3201,7 @@ function rvBlock(s){
 registerModule({
   id: 'review',
   name: '독자 후기 영역',
-  group: '추천 · 후기',
+  group: '노트',
   defaults: {
  "rvTC": "w",
  "rvBC": "k",
@@ -3539,8 +3734,8 @@ function ntBlock(s, p, divider){
   <h3 class="tt">${esc(s[p+'Title'])}</h3><div class="bd">${pHTML(s[p+'Body'])}</div>${s[p+'Sign']?`<p class="sg"><span>${esc(s[p+'Sign'])}</span></p>`:''}</div>`;
 }
 
-/* 표시 이름 — 제목(영역명)을 그대로 바꿔 쓸 수 있는 영역이라 안내를 함께 적는다 */
-const NAME = (D[P + 'Title'] || ('노트 영역(' + P + ')')) + ' (영역명 수정 가능)';
+/* 영역 이름은 '자율 텍스트 영역'으로 고정하고, 편집 카드 이름은 적어 넣은 제목을 따라간다 */
+const NAME = '자율 텍스트 영역';
 
 registerModule({
   id: 'note_' + P,
@@ -3549,10 +3744,10 @@ registerModule({
   group: '노트',
   defaults: D,
   schema: {
-    id: P, t: st => ((st && st[P + 'Title'] ? st[P + 'Title'] : (D[P + 'Title'] || '노트 영역')) + ' (영역명 수정 가능)'), d: '아래 제목을 바꾸면 영역 이름도 함께 바뀌어요', use: 'use_' + P,
+    id: P, t: st => ((st && st[P + 'Title'] ? st[P + 'Title'] : (D[P + 'Title'] || NAME))), d: '설명글이나 텍스트만 있는 추천사를 자유롭게 넣어요.', use: 'use_' + P,
     f: [
       {t:'color', k:P+'Bg', l:'배경색'},
-      {t:'text',  k:P+'Title', l:'제목 (영역명)', h:'여기에 적은 문구가 화면에 영역 제목으로 나와요. 예: 번역가 노트, 서점원 노트'},
+      {t:'text',  k:P+'Title', l:'제목 (영역명)', h:'여기에 적은 문구가 화면에 영역 제목으로 나오고, 편집 화면의 영역 이름도 따라 바뀌어요. 예: 디자이너 노트, 편집자 노트, 추천사'},
       {t:'area',  k:P+'Body', l:'본문', r:9, h:'빈 줄 = 문단 나눔 · 줄바꿈 위치도 그대로 반영돼요.'},
       {t:'row', f:[
         {t:'text',  k:P+'Sign', l:'서명', h:'비워 두면 표시되지 않아요.'},
@@ -4358,19 +4553,22 @@ const DEF = Object.assign({ pt:'#2b9bde', ns:'', pub:'pub1', bn:'bnX', cdn:'2026
 let S = JSON.parse(JSON.stringify(DEF));
 const FM = [
   {t:'sw', k:'use_bgAll', l:'전체 배경', h:'켜면 각 영역에서 설정한 배경색은 무시되고, 아래 설정이 페이지 전체에 한 번에 적용돼요. 그라데이션과 무늬 모두 영역마다 끊기지 않고 처음부터 끝까지 이어집니다.'},
+  /* 아래는 전체 배경을 켰을 때만, 무늬 설정은 무늬를 골랐을 때만 나온다 */
   {t:'sel', k:'bgAKind', l:'전체 배경 종류', o:[['g','단색 · 그라데이션'],['dot','작은 도트'],['hl','가로 줄'],['vl','세로 줄'],['gd','모눈']],
-    h:'무늬를 고르면 배경색 ①이 바탕색이 되고, 배경색 ②와 그라데이션 방향은 쓰이지 않아요. 무늬는 모두 CSS 로만 그려서 이미지를 올리지 않아도 돼요.'},
-  {t:'row', f:[
+    when: s => s.use_bgAll,
+    h:'무늬를 고르면 배경색 ①이 바탕색이 돼요. 무늬는 모두 CSS 로만 그려서 이미지를 올리지 않아도 돼요.'},
+  {t:'row', when: s => s.use_bgAll, f:[
     {t:'color', k:'bgA1', l:'전체 배경색 ①'},
-    {t:'color', k:'bgA2', l:'전체 배경색 ②'}
+    {t:'color', k:'bgA2', l:'전체 배경색 ②', when: s => s.bgAKind === 'g'}
   ]},
-  {t:'sel', k:'bgADir', l:'전체 배경 그라데이션 방향', o:[['d','위 → 아래'],['u','아래 → 위'],['r','왼쪽 위 → 오른쪽 아래']], h:'단색 · 그라데이션일 때만 쓰여요. 두 색을 같게 하면 단색이에요.'},
-  {t:'row', f:[
+  {t:'sel', k:'bgADir', l:'전체 배경 그라데이션 방향', o:[['d','위 → 아래'],['u','아래 → 위'],['r','왼쪽 위 → 오른쪽 아래']],
+    when: s => s.use_bgAll && s.bgAKind === 'g', h:'두 색을 같게 하면 단색이에요.'},
+  {t:'row', when: s => s.use_bgAll && s.bgAKind !== 'g', f:[
     {t:'color', k:'bgAPat', l:'무늬 색 (도트 · 줄)'},
     {t:'text', k:'bgAOpa', l:'무늬 투명도 (%)', ph:'70', h:'기본 70%예요. 낮출수록 옅어집니다.'}
   ]},
-  {t:'sel', k:'bgAGap', l:'무늬 간격', o:[['s','촘촘하게'],['m','보통'],['l','넓게']]},
-  {t:'sw', k:'bgADash', l:'줄을 점선으로', h:'가로 줄 · 세로 줄에만 적용돼요.'},
+  {t:'sel', k:'bgAGap', l:'무늬 간격', o:[['s','촘촘하게'],['m','보통'],['l','넓게']], when: s => s.use_bgAll && s.bgAKind !== 'g'},
+  {t:'sw', k:'bgADash', l:'줄을 점선으로', when: s => s.use_bgAll && (s.bgAKind === 'hl' || s.bgAKind === 'vl')},
   {t:'row', f:[
     {t:'sel', k:'fBody', l:'본문 폰트', o:FONT_OPTS},
     {t:'sel', k:'fHead', l:'제목 폰트', o:FONT_OPTS}
@@ -4781,8 +4979,24 @@ function renderLogs(){
 }
 
 /* ═══════ 편집 화면 ═══════ */
+/* 조건부로 보이는 입력칸 — f.when(S) 이 거짓이면 숨긴다 */
+const COND = [];
 function fHTML(f, suf){
-  suf = suf || '';
+  let h = fBody(f, suf);
+  if(f.when){ const i = COND.push(f.when) - 1; h = attrIn(h, `data-cond="${i}"`); }
+  return h;
+}
+function attrIn(h, a){
+  const i = h.indexOf('>'); return i < 0 ? h : h.slice(0, i) + ' ' + a + h.slice(i);
+}
+function syncCond(){
+  COND.forEach((fn, i) => {
+    const el = document.querySelector(`[data-cond="${i}"]`);
+    if(el) el.style.display = fn(S) ? '' : 'none';
+  });
+}
+function fBody(f, suf){
+  suf = typeof suf === 'string' ? suf : '';   /* .map(fBody) 로 인덱스가 들어오는 사고를 막는다 */
   const k = f.k ? f.k + suf : f.k, v = S[k];
   const hint = f.h ? `<div class="hint">${f.h}</div>` : '';
   switch(f.t){
@@ -4803,12 +5017,13 @@ function fHTML(f, suf){
   return '';
 }
 function buildForm(){
+  COND.length = 0;
   $('#form').innerHTML = `
   <div class="card" id="card_common"><div class="ch" data-toggle><span class="badge">공통</span><h2>공통 설정</h2><span class="sp"></span><span class="chev"></span></div>
     <div class="cb"><div class="f"><label>제목 · 강조 문구 색상</label><div class="cf"><input type="color" data-k="pt" value="${S.pt}"><input type="text" class="hx" data-hex="pt" value="${S.pt}" maxlength="7" spellcheck="false" placeholder="#1e96dc"></div>
     <div class="hint">영역 제목과 **강조 문구**에 쓰여요.</div></div>
-    ${FM.map(fHTML).join('')}
-    <details class="det"><summary>CMS 등록 정보 · 네임스페이스 접두어 ~ CDN 폴더 경로 (필요시 펼치기)</summary>${CM.map(fHTML).join('')}</details></div></div>` +
+    ${FM.map(f => fHTML(f)).join('')}
+    <details class="det"><summary>CMS 등록 정보 · 네임스페이스 접두어 ~ CDN 폴더 경로 (필요시 펼치기)</summary>${CM.map(f => fHTML(f)).join('')}</details></div></div>` +
   instList().filter(x => x.m.schema).map((x, i) => {
     const c = x.m.schema, uk = c.use ? c.use + x.suf : '';
     return `<div class="card${uk && !S[uk]?' off':''}" id="card_${c.id}${x.suf.replace('#','-')}">
@@ -4818,6 +5033,7 @@ function buildForm(){
       ${uk?`<label class="sw" title="이 영역 사용"><input type="checkbox" data-k="${uk}"${S[uk]?' checked':''}><i></i></label>`:''}<span class="chev"></span></div>
     <div class="cb">${c.f.map(f => fHTML(f, x.suf)).join('')}</div></div>`;
   }).join('');
+  syncCond();
   $$('[data-imgf]').forEach(w => syncImg(w.dataset.imgf));
   MODS.forEach(x => { if(x.afterForm) x.afterForm(); });
   renderOrder();
@@ -4965,6 +5181,7 @@ function onField(e){
   if(t.type==='color'){ const h = document.querySelector(`[data-hex="${k}"]`); if(h) h.value = t.value; }
   if(/Url$/.test(k)){ const base = k.slice(0,-3); if(document.querySelector(`[data-imgf="${base}"]`)) syncImg(base); }
   if(k.startsWith('use_')){ const c = $('#card_'+k.slice(4)); if(c) c.classList.toggle('off', !t.checked); }
+  syncCond();
   sched();
 }
 document.addEventListener('input', onField);
@@ -5106,7 +5323,7 @@ function renderPick(){
     cur.filter(id => baseOf(id) === m.id && sufOf(id)).forEach((id, i) => rows.push({m, id, suf: sufOf(id), no: i + 2}));
   });
   rows.forEach(r => { r.s = viewOf(r.m, r.suf); r.no = r.no || 1; });
-  nameAll(rows);
+  nameAll(rows, true);
   rows.forEach(r => { const g = PICK_GROUPS.indexOf(r.m.group) > -1 ? r.m.group : '기타'; (by[g] = by[g] || []).push(r); });
   box.innerHTML = PICK_GROUPS.filter(g => by[g]).map(g => `<div class="pkg" data-grp="${escA(g)}">
     <div class="pkgh"><span class="pkgt">${esc(g)}</span><span class="pkgn"></span><span class="sp"></span>
