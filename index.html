@@ -480,7 +480,7 @@ function cfBlock(s, m){
     ? `<div class="cf-wall"><div class="cf-fade"><div class="cf-cols">${cfWall(B, s, m ? MO_COL : PC_COL)}</div></div></div>`
     : '';
   const veil = (m && B.length) ? '<div class="cf-veil"></div>' : '';
-  return `<div class="sec cf cf-h${s.cfH} cf-a${s.cfAlign || 'l'}" style="background:${bg}">
+  return `<div class="sec cf cf-h${s.cfH}" style="background:${bg}">
   ${wall}${veil}<div class="cf-in">${tx}</div>
 </div>`;
 }
@@ -491,7 +491,7 @@ registerModule({
   defaults: {
     use_cf: true, cfBg1: '#5b7cf0', cfBg2: '#9d63d8', cfDir: 'r',
     cfSub: '', cfTitle: '한 해의 책을 돌아보며', cfDesc: '교보문고가 선택한 책부터 독자들이 많이 찾은 책까지\n**올해를 함께한 책들을 한자리에 모았습니다.**',
-    cfBooks: '', cfC: 'w', cfAlign: 'l', cfH: 'm', cfSpeed: 'm', cfVeilC: 'd', cfVeil: '76', use_cfLink: false
+    cfBooks: '', cfC: 'w', cfH: 'm', cfSpeed: 'm', cfVeil: '76', use_cfLink: false
   },
   schema: {
     id: 'cf', t: '표지 흐름 헤더',
@@ -503,7 +503,6 @@ registerModule({
         {t:'sel', k:'cfDir', l:'그라데이션 방향', o:[['d','위 → 아래'],['u','아래 → 위'],['r','왼쪽 위 → 오른쪽 아래']], h:'두 색을 같게 하면 단색이에요.'},
         {t:'tc', k:'cfC', l:'글자색'}
       ]},
-      {t:'sel', k:'cfAlign', l:'글 정렬', o:[['l','왼쪽'],['c','가운데']], h:'윗줄 문구 · 제목 · 설명이 한꺼번에 맞춰져요.'},
       {t:'area', k:'cfSub', l:'윗줄 문구', r:2, h:'제목 위 작은 글씨예요. 비워 두면 표시되지 않아요.'},
       {t:'area', k:'cfTitle', l:'제목', r:2, h:'줄바꿈 = 줄 나눔 · 비워 두면 표시되지 않아요.'},
       {t:'area', k:'cfDesc', l:'설명', r:3, h:'빈 줄 = 문단 나눔 · **문구**로 감싸면 굵게 · 비워 두면 표시되지 않아요.'},
@@ -512,8 +511,7 @@ registerModule({
       {t:'det', l:'흐름 설정', f:[
         {t:'sel', k:'cfSpeed', l:'흐르는 속도', o:[['s','느리게'],['m','보통'],['f','조금 빠르게']], h:'마우스를 올리면 멈춰요.'},
         {t:'sel', k:'cfH', l:'영역 높이', o:[['s','낮게'],['m','보통'],['l','높게']]},
-        {t:'sel', k:'cfVeilC', l:'모바일 가림막 색', o:[['d','어둡게 (검정)'],['l','밝게 (흰색)']], h:'모바일은 표지 위에 글이 얹혀요. 글자색이 흰색이면 어둡게, 검정이면 밝게가 잘 맞아요.'},
-        {t:'text', k:'cfVeil', l:'모바일 가림막 진하기 (%)', ph:'76', h:'높일수록 표지가 흐려지고 글이 또렷해져요.'},
+        {t:'text', k:'cfVeil', l:'모바일 가림막 진하기 (%)', ph:'76', h:'모바일은 표지 위에 글이 얹혀요. 가림막 색은 글씨 색에 맞춰 자동으로 정해져요 — 흰 글씨는 어둡게, 검정 글씨는 밝게. 숫자를 높일수록 표지가 흐려지고 글이 또렷해져요.'},
         {t:'sw', k:'use_cfLink', l:'표지를 누르면 상품 페이지로', h:'판매상품ID를 함께 넣으셨을 때만 동작해요. 흐르는 중이라 누르기 어려울 수 있어요.'}
       ]}
     ]
@@ -521,15 +519,14 @@ registerModule({
   has: s => cfHas(s),
   render: (s, m) => cfBlock(s, m),
   vars: s => {
-    const v = s.cfVeilC === 'l' ? '#ffffff' : '#000000', a = opa(s.cfVeil, 76);
+    /* 가림막 색은 글씨 색에 자동 매칭 — 흰 글씨엔 어두운 막, 검정 글씨엔 밝은 막 */
+    const v = s.cfC === 'k' ? '#ffffff' : '#000000', a = opa(s.cfVeil, 76);
     return `--c-cf:${TC[s.cfC] || TC.w};--cf-v1:${rgba(v, a)};--cf-v2:${rgba(v, +(a * .52).toFixed(3))}`;
   },
   css: {
     shared: `
 .rcv .cf{position:relative;overflow:hidden}
 .rcv .cf-in{position:relative;margin:0 auto;height:100%;display:flex;align-items:center}
-.rcv .cf-al .cf-tx{text-align:left}
-.rcv .cf-ac .cf-tx{text-align:center}
 .rcv .cf-tt{color:var(--c-cf)}
 .rcv .cf-sub{color:var(--c-cf);opacity:.82;letter-spacing:.1em;font-weight:700}
 .rcv .cf-ds{color:var(--c-cf);opacity:.88;line-height:1.8}
@@ -552,7 +549,8 @@ registerModule({
 .rcv .cf-hm{height:640px}
 .rcv .cf-hl{height:760px}
 .rcv .cf-in{width:1195px}
-.rcv .cf-tx{width:560px}
+.rcv .cf-tx{width:560px;text-align:left}
+.rcv .cf-tt,.rcv .cf-sub,.rcv .cf-ds{text-align:left}
 .rcv .cf-sub{font-size:16px}
 .rcv .cf-tt{font-size:46px;line-height:1.3;margin-top:16px}
 .rcv .cf-ds{font-size:19px;margin-top:22px}
@@ -569,7 +567,8 @@ registerModule({
 .rcv .cf-hm{height:720px}
 .rcv .cf-hl{height:860px}
 .rcv .cf-in{width:84%}
-.rcv .cf-tx{width:100%}
+.rcv .cf-tx{width:100%;text-align:center}
+.rcv .cf-tt,.rcv .cf-sub,.rcv .cf-ds{text-align:center}
 .rcv .cf-sub{font-size:22px}
 .rcv .cf-tt{font-size:46px;line-height:1.32;margin-top:14px}
 .rcv .cf-ds{font-size:26px;margin-top:20px}
