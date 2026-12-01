@@ -433,7 +433,7 @@ function instName(x){ return x.name || rawName(x); }
 (function(){
 const CF_MAX = 40;
 const CF_PH = 'ISBN | 판매상품ID(선택)';
-const PC_COL = 9, MO_COL = 5, PER = 6;      /* 열 수 · 한 열에 담는 표지 수 */
+const PC_COL = 5, MO_COL = 5, PER = 6;      /* 열 수 · 한 열에 담는 표지 수 */
 function cfBooks(t){
   return lines(t).map(bookRow).filter(b => b.isbn).slice(0, CF_MAX);
 }
@@ -475,13 +475,12 @@ function cfBlock(s, m){
     ${lines(s.cfSub).length ? `<p class="cf-sub">${lines(s.cfSub).map(esc).join('<br>')}</p>` : ''}
     ${lines(s.cfTitle).length ? `<h2 class="tt cf-tt">${lines(s.cfTitle).map(esc).join('<br>')}</h2>` : ''}
     ${paras(s.cfDesc).length ? `<div class="cf-ds">${pHTML(s.cfDesc)}</div>` : ''}
-    ${lines(s.cfDate).length ? `<p class="cf-dt">${lines(s.cfDate).map(esc).join('<br>')}</p>` : ''}
   </div>`;
   const wall = B.length
     ? `<div class="cf-wall"><div class="cf-fade"><div class="cf-cols">${cfWall(B, s, m ? MO_COL : PC_COL)}</div></div></div>`
     : '';
   const veil = (m && B.length) ? '<div class="cf-veil"></div>' : '';
-  return `<div class="sec cf cf-h${s.cfH}" style="background:${bg}">
+  return `<div class="sec cf cf-h${s.cfH} cf-a${s.cfAlign || 'l'}" style="background:${bg}">
   ${wall}${veil}<div class="cf-in">${tx}</div>
 </div>`;
 }
@@ -492,7 +491,7 @@ registerModule({
   defaults: {
     use_cf: true, cfBg1: '#5b7cf0', cfBg2: '#9d63d8', cfDir: 'r',
     cfSub: '', cfTitle: '한 해의 책을 돌아보며', cfDesc: '교보문고가 선택한 책부터 독자들이 많이 찾은 책까지\n**올해를 함께한 책들을 한자리에 모았습니다.**',
-    cfDate: '', cfBooks: '', cfH: 'm', cfSpeed: 'm', cfVeil: '76', use_cfLink: false
+    cfBooks: '', cfC: 'w', cfAlign: 'l', cfH: 'm', cfSpeed: 'm', cfVeilC: 'd', cfVeil: '76', use_cfLink: false
   },
   schema: {
     id: 'cf', t: '표지 흐름 헤더',
@@ -500,37 +499,41 @@ registerModule({
     use: 'use_cf',
     f: [
       {t:'row', f:[{t:'color', k:'cfBg1', l:'배경색 ①'}, {t:'color', k:'cfBg2', l:'배경색 ②'}]},
-      {t:'sel', k:'cfDir', l:'그라데이션 방향', o:[['d','위 → 아래'],['u','아래 → 위'],['r','왼쪽 위 → 오른쪽 아래']], h:'두 색을 같게 하면 단색이에요. 글자는 흰색으로 들어가니 어두운 색이 잘 어울려요.'},
+      {t:'row', f:[
+        {t:'sel', k:'cfDir', l:'그라데이션 방향', o:[['d','위 → 아래'],['u','아래 → 위'],['r','왼쪽 위 → 오른쪽 아래']], h:'두 색을 같게 하면 단색이에요.'},
+        {t:'tc', k:'cfC', l:'글자색'}
+      ]},
+      {t:'sel', k:'cfAlign', l:'글 정렬', o:[['l','왼쪽'],['c','가운데']], h:'윗줄 문구 · 제목 · 설명이 한꺼번에 맞춰져요.'},
       {t:'area', k:'cfSub', l:'윗줄 문구', r:2, h:'제목 위 작은 글씨예요. 비워 두면 표시되지 않아요.'},
       {t:'area', k:'cfTitle', l:'제목', r:2, h:'줄바꿈 = 줄 나눔 · 비워 두면 표시되지 않아요.'},
       {t:'area', k:'cfDesc', l:'설명', r:3, h:'빈 줄 = 문단 나눔 · **문구**로 감싸면 굵게 · 비워 두면 표시되지 않아요.'},
-      {t:'area', k:'cfDate', l:'기간 안내', r:2, h:'맨 아래 작은 글씨로 들어가요. 비워 두면 표시되지 않아요.'},
       {t:'area', k:'cfBooks', l:'흐를 표지', r:7, ph: CF_PH,
         h:`한 줄에 한 권 <span class="badge">최대 ${CF_MAX}권</span> · ISBN 만 있으면 돼요<br>${CF_PH}<br>엑셀에서 복사한 줄을 그대로 붙여넣어도 돼요. 칸 순서는 달라도 알아서 찾아요.<br><b>스무 권 안팎</b>이면 반복이 거의 티 나지 않아요.`},
       {t:'det', l:'흐름 설정', f:[
         {t:'sel', k:'cfSpeed', l:'흐르는 속도', o:[['s','느리게'],['m','보통'],['f','조금 빠르게']], h:'마우스를 올리면 멈춰요.'},
         {t:'sel', k:'cfH', l:'영역 높이', o:[['s','낮게'],['m','보통'],['l','높게']]},
-        {t:'text', k:'cfVeil', l:'모바일 가림막 진하기 (%)', ph:'76', h:'모바일은 표지 위에 글이 얹혀요. 높일수록 표지가 흐려지고 글이 또렷해져요.'},
+        {t:'sel', k:'cfVeilC', l:'모바일 가림막 색', o:[['d','어둡게 (검정)'],['l','밝게 (흰색)']], h:'모바일은 표지 위에 글이 얹혀요. 글자색이 흰색이면 어둡게, 검정이면 밝게가 잘 맞아요.'},
+        {t:'text', k:'cfVeil', l:'모바일 가림막 진하기 (%)', ph:'76', h:'높일수록 표지가 흐려지고 글이 또렷해져요.'},
         {t:'sw', k:'use_cfLink', l:'표지를 누르면 상품 페이지로', h:'판매상품ID를 함께 넣으셨을 때만 동작해요. 흐르는 중이라 누르기 어려울 수 있어요.'}
       ]}
     ]
   },
   has: s => cfHas(s),
   render: (s, m) => cfBlock(s, m),
-  /* 가림막은 배경색을 어둡게 깐 색 — 어떤 배경을 고르셔도 자연스럽게 겹친다 */
   vars: s => {
-    const d = mix(s.cfBg1, '#000000', .5), a = opa(s.cfVeil, 76);
-    return `--cf-v1:${rgba(d, a)};--cf-v2:${rgba(d, +(a * .52).toFixed(3))}`;
+    const v = s.cfVeilC === 'l' ? '#ffffff' : '#000000', a = opa(s.cfVeil, 76);
+    return `--c-cf:${TC[s.cfC] || TC.w};--cf-v1:${rgba(v, a)};--cf-v2:${rgba(v, +(a * .52).toFixed(3))}`;
   },
   css: {
     shared: `
 .rcv .cf{position:relative;overflow:hidden}
 .rcv .cf-in{position:relative;margin:0 auto;height:100%;display:flex;align-items:center}
-.rcv .cf-tt{color:#fff}
-.rcv .cf-sub{color:rgba(255,255,255,.8);letter-spacing:.1em;font-weight:700}
-.rcv .cf-ds{color:rgba(255,255,255,.88);line-height:1.8}
-.rcv .cf-ds b{color:#fff;font-weight:800}
-.rcv .cf-dt{color:rgba(255,255,255,.6)}
+.rcv .cf-al .cf-tx{text-align:left}
+.rcv .cf-ac .cf-tx{text-align:center}
+.rcv .cf-tt{color:var(--c-cf)}
+.rcv .cf-sub{color:var(--c-cf);opacity:.82;letter-spacing:.1em;font-weight:700}
+.rcv .cf-ds{color:var(--c-cf);opacity:.88;line-height:1.8}
+.rcv .cf-ds b{font-weight:800}
 .rcv .cf-wall{position:absolute;top:0;bottom:0}
 .rcv .cf-fade{height:100%;overflow:hidden;
   -webkit-mask-image:linear-gradient(180deg,transparent,#000 13%,#000 87%,transparent);
@@ -554,25 +557,23 @@ registerModule({
 .rcv .cf-tt{font-size:46px;line-height:1.3;margin-top:16px}
 .rcv .cf-ds{font-size:19px;margin-top:22px}
 .rcv .cf-ds p+p{margin-top:.7em}
-.rcv .cf-dt{font-size:16px;margin-top:26px}
 /* 오른쪽 절반에만 표지가 흐른다 — 왼쪽은 글만 남아 번잡하지 않다 */
 .rcv .cf-wall{right:0;width:50%;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 24%);
   mask-image:linear-gradient(90deg,transparent,#000 24%)}
-.rcv .cf-col{margin-right:18px}
-.rcv .cf-cv{width:152px;height:217px;margin-bottom:18px}
+.rcv .cf-col{margin-right:24px}
+.rcv .cf-cv{width:276px;height:394px;margin-bottom:24px}
 `,
     mo: `
 .rcv .cf-hs{height:600px}
 .rcv .cf-hm{height:720px}
 .rcv .cf-hl{height:860px}
 .rcv .cf-in{width:84%}
-.rcv .cf-tx{width:100%;text-align:center}
+.rcv .cf-tx{width:100%}
 .rcv .cf-sub{font-size:22px}
 .rcv .cf-tt{font-size:46px;line-height:1.32;margin-top:14px}
 .rcv .cf-ds{font-size:26px;margin-top:20px}
 .rcv .cf-ds p+p{margin-top:.7em}
-.rcv .cf-dt{font-size:22px;margin-top:22px}
 /* 모바일은 표지가 영역 전체를 채우고 그 위에 가림막 */
 .rcv .cf-wall{left:0;right:0}
 .rcv .cf-col{margin-right:10px}
@@ -3730,7 +3731,7 @@ const D = {
 };
 function ntBlock(s, p, divider){
   return `<div class="sec nt${divider?' nt-d':''}" style="background:${s[p+'Bg']};--c-nt:${TC[s[p+'C']]||TC.k};--nt-hl:${s[p+'SignBg']||'#cde9f9'}">${divider?'<div class="dv"></div>':''}
-  <h3 class="tt">${esc(s[p+'Title'])}</h3><div class="bd">${pHTML(s[p+'Body'])}</div>${s[p+'Sign']?`<p class="sg"><span>${esc(s[p+'Sign'])}</span></p>`:''}</div>`;
+  ${s[p+'Title']?`<h3 class="tt">${esc(s[p+'Title'])}</h3>`:''}<div class="bd">${pHTML(s[p+'Body'])}</div>${s[p+'Sign']?`<p class="sg"><span>${esc(s[p+'Sign'])}</span></p>`:''}</div>`;
 }
 
 /* 영역 이름은 '자율 텍스트 영역'으로 고정하고, 편집 카드 이름은 적어 넣은 제목을 따라간다 */
