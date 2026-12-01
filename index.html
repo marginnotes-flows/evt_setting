@@ -513,7 +513,7 @@ registerModule({
       {t:'area', k:'cfBooks', l:'흐를 표지', r:7, ph: CF_PH,
         h:`한 줄에 한 권 <span class="badge">최대 ${CF_MAX}권</span> · ISBN 만 있으면 돼요<br>${CF_PH}<br>엑셀에서 복사한 줄을 그대로 붙여넣어도 돼요. 칸 순서는 달라도 알아서 찾아요.<br><b>스무 권 안팎</b>이면 반복이 거의 티 나지 않아요.`},
       {t:'det', l:'흐름 설정', f:[
-        {t:'sel', k:'cfSpeed', l:'흐르는 속도', o:[['s','느리게'],['m','보통'],['f','조금 빠르게']], h:'마우스를 올리면 멈춰요.'},
+        {t:'sel', k:'cfSpeed', l:'흐르는 속도', o:[['s','느리게'],['m','보통'],['f','조금 빠르게'],['x','고정 — 움직이지 않음']], h:'흐를 때는 마우스를 올리면 멈춰요. 고정을 고르면 처음부터 멈춰 있어요.'},
         {t:'sel', k:'cfH', l:'영역 높이', o:[['s','낮게'],['m','보통'],['l','높게']]},
         {t:'text', k:'cfVeil', l:'모바일 가림막 진하기 (%)', ph:'76', h:'모바일은 표지 위에 글이 얹혀요. 가림막 색은 글씨 색에 맞춰 자동으로 정해져요 — 흰 글씨는 어둡게, 검정 글씨는 밝게. 숫자를 높일수록 표지가 흐려지고 글이 또렷해져요.'},
         {t:'sw', k:'use_cfLink', l:'표지를 누르면 상품 페이지로', h:'판매상품ID를 함께 넣으셨을 때만 동작해요. 흐르는 중이라 누르기 어려울 수 있어요.'}
@@ -591,9 +591,20 @@ registerModule({
 `,
     anim(s, m){
       if(!cfBooks(s.cfBooks).length) return '';
+      const cN = m ? MO_COL : PC_COL;
+      /* 고정 — 움직이지 않는 대신 열마다 조금씩 어긋나게 올려 둔다(바둑판처럼 보이지 않게) */
+      if(s.cfSpeed === 'x'){
+        const off = [0, 18, 7, 26, 12];
+        let st = '';
+        for(let i = 0; i < cN; i++){
+          const y = off[i % off.length];
+          st += `.rcv .cf-col:nth-child(${i + 1}){-webkit-transform:translateY(-${y}%);transform:translateY(-${y}%)}\n`;
+        }
+        return st;
+      }
       const per = {s: 9, m: 7, f: 5}[s.cfSpeed] || 7;
       const base = per * PER;                       /* 한 열이 한 바퀴 도는 시간 */
-      const cols = m ? MO_COL : PC_COL;
+      const cols = cN;
       let css = `
 @-webkit-keyframes __NS__-cfup{from{-webkit-transform:translateY(0)}to{-webkit-transform:translateY(-50%)}}
 @keyframes __NS__-cfup{from{transform:translateY(0)}to{transform:translateY(-50%)}}
