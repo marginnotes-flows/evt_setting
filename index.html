@@ -477,6 +477,14 @@ function cfBlock(s, m){
     ${lines(s.cfTitle).length ? `<h2 class="tt cf-tt cf-e${s.cfEm || 'n'}">${lines(s.cfTitle).map(l => `<span class="cf-k">${esc(l)}</span>`).join('<br>')}</h2>` : ''}
     ${paras(s.cfDesc).length ? `<div class="cf-ds">${pHTML(s.cfDesc)}</div>` : ''}
   </div>`;
+  /* 모바일 가로 흐름 — 글 아래에 표지가 옆으로 흐른다. 글이 표지 위에 얹히지 않아 읽기 편하다 */
+  if(m && B.length && (s.cfMoL || 'h') === 'h'){
+    const row = B.slice(0, 14).map(b => cfOne(b, s)).join('');
+    return `<div class="sec cf cf-mh" style="background:${bg}">
+  <div class="cf-in">${tx}</div>
+  <div class="cf-strip"><div class="cf-row">${row}${row}</div></div>
+</div>`;
+  }
   const wall = B.length
     ? `<div class="cf-wall"><div class="cf-fade"><div class="cf-cols">${cfWall(B, s, m ? MO_COL : PC_COL)}</div></div></div>`
     : '';
@@ -492,7 +500,7 @@ registerModule({
   defaults: {
     use_cf: true, cfBg1: '#5b7cf0', cfBg2: '#9d63d8', cfDir: 'r',
     cfSub: '', cfTitle: '한 해의 책을 돌아보며', cfDesc: '교보문고가 선택한 책부터 독자들이 많이 찾은 책까지\n**올해를 함께한 책들을 한자리에 모았습니다.**',
-    cfBooks: '', cfC: 'w', cfEm: 'n', cfEmC: '#ffd84d', cfH: 'm', cfSpeed: 'm', cfVeil: '76', use_cfLink: false
+    cfBooks: '', cfC: 'w', cfEm: 'n', cfEmC: '#ffd84d', cfH: 'm', cfMoL: 'h', cfSpeed: 'm', cfVeil: '76', use_cfLink: false
   },
   schema: {
     id: 'cf', t: '표지 흐름 헤더',
@@ -515,8 +523,9 @@ registerModule({
         h:`한 줄에 한 권 <span class="badge">최대 ${CF_MAX}권</span> · ISBN 만 있으면 돼요<br>${CF_PH}<br>엑셀에서 복사한 줄을 그대로 붙여넣어도 돼요. 칸 순서는 달라도 알아서 찾아요.<br><b>스무 권 안팎</b>이면 반복이 거의 티 나지 않아요.`},
       {t:'det', l:'흐름 설정', f:[
         {t:'sel', k:'cfSpeed', l:'흐르는 속도', o:[['s','느리게'],['m','보통'],['f','조금 빠르게'],['x','고정 — 움직이지 않음']], h:'흐를 때는 마우스를 올리면 멈춰요. 고정을 고르면 처음부터 멈춰 있어요.'},
+        {t:'sel', k:'cfMoL', l:'모바일 배치', o:[['h','글 아래로 가로 흐름'],['v','글 뒤로 세로 흐름']], h:'가로 흐름은 글과 표지가 겹치지 않아요. 세로 흐름은 표지 위에 가림막을 깔고 글을 얹어요.'},
         {t:'sel', k:'cfH', l:'영역 높이', o:[['s','낮게'],['m','보통'],['l','높게']]},
-        {t:'text', k:'cfVeil', l:'모바일 가림막 진하기 (%)', ph:'76', h:'모바일은 표지 위에 글이 얹혀요. 가림막 색은 글씨 색에 맞춰 자동으로 정해져요 — 흰 글씨는 어둡게, 검정 글씨는 밝게. 숫자를 높일수록 표지가 흐려지고 글이 또렷해져요.'},
+        {t:'text', k:'cfVeil', l:'모바일 가림막 진하기 (%)', ph:'76', when: s => (s.cfMoL || 'h') === 'v', h:'세로 흐름일 때만 쓰여요 — 표지 위에 글이 얹히니까요. 가림막 색은 글씨 색에 맞춰 자동으로 정해져요 — 흰 글씨는 어둡게, 검정 글씨는 밝게. 숫자를 높일수록 표지가 흐려지고 글이 또렷해져요.'},
         {t:'sw', k:'use_cfLink', l:'표지를 누르면 상품 페이지로', h:'판매상품ID를 함께 넣으셨을 때만 동작해요. 흐르는 중이라 누르기 어려울 수 있어요.'}
       ]}
     ]
@@ -588,13 +597,34 @@ registerModule({
 .rcv .cf-tt{font-size:46px;line-height:1.32;margin-top:14px}
 .rcv .cf-ds{font-size:26px;margin-top:20px}
 .rcv .cf-ds p+p{margin-top:.7em}
-/* 모바일은 표지가 영역 전체를 채우고 그 위에 가림막 */
-.rcv .cf-wall{left:0;right:0}
+/* 모바일 세로 흐름 — 표지가 가로를 채우고 그 위에 가림막. 위아래로는 배경만 보이는 띠를 남긴다 */
+.rcv .cf-wall{left:0;right:0;top:88px;bottom:88px}
 .rcv .cf-cols{gap:10px}
+/* 모바일 가로 흐름 — 높이는 내용에 맞춰 늘어난다 */
+.rcv .cf-mh{height:auto;padding:80px 0 84px}
+.rcv .cf-mh .cf-in{display:block;height:auto}
+.rcv .cf-strip{overflow:hidden;margin-top:56px;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.rcv .cf-row{display:flex;width:-webkit-max-content;width:max-content}
+.rcv .cf-row .cf-it{flex:none;margin-right:18px}
+.rcv .cf-row .cf-cv{width:190px;height:272px}
 .rcv .cf-cv{width:140px;height:200px;margin-bottom:10px}
 `,
     anim(s, m){
-      if(!cfBooks(s.cfBooks).length) return '';
+      const BN = cfBooks(s.cfBooks).length;
+      if(!BN) return '';
+      /* 모바일 가로 흐름 — 한 벌 길이만큼 왼쪽으로 밀면 끊김 없이 이어진다 */
+      if(m && (s.cfMoL || 'h') === 'h'){
+        if(s.cfSpeed === 'x') return '';
+        const n = Math.min(BN, 14), per = {s: 2.6, m: 2, f: 1.5}[s.cfSpeed] || 2;
+        const d = +(n * per).toFixed(1);
+        return `
+@-webkit-keyframes __NS__-cfx{from{-webkit-transform:translateX(0)}to{-webkit-transform:translateX(-50%)}}
+@keyframes __NS__-cfx{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.rcv .cf-row{-webkit-animation:__NS__-cfx ${d}s linear infinite;animation:__NS__-cfx ${d}s linear infinite}
+`;
+      }
       const cN = m ? MO_COL : PC_COL;
       /* 고정 — 움직이지 않는 대신 열마다 조금씩 어긋나게 올려 둔다(바둑판처럼 보이지 않게) */
       if(s.cfSpeed === 'x'){
