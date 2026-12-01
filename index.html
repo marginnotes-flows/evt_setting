@@ -434,7 +434,7 @@ function instName(x){ return x.name || rawName(x); }
 (function(){
 const CF_MAX = 40;
 const CF_PH = 'ISBN | 판매상품ID(선택)';
-const PC_COL = 5, MO_COL = 5, PER = 6;      /* 열 수 · 한 열에 담는 표지 수 */
+const PC_COL = 3, MO_COL = 5, PER = 6;      /* 열 수 · 한 열에 담는 표지 수 (PC 는 딱 3줄) */
 function cfBooks(t){
   return lines(t).map(bookRow).filter(b => b.isbn).slice(0, CF_MAX);
 }
@@ -557,30 +557,32 @@ registerModule({
   background:radial-gradient(ellipse 74% 58% at 50% 50%,var(--cf-v1) 0 38%,var(--cf-v2) 100%)}
 `,
     pc: `
-.rcv .cf-hs{height:520px}
-.rcv .cf-hm{height:640px}
-.rcv .cf-hl{height:760px}
+/* 실제 등록 화면은 브라우저 폭 1:1 이라, 3000px 미리보기 기준으로 잡으면 실물이 너무 커진다.
+   교보가 쓰는 기존 헤더(약 455px)를 기준으로 맞춘 높이 */
+.rcv .cf-hs{height:420px}
+.rcv .cf-hm{height:500px}
+.rcv .cf-hl{height:600px}
 .rcv .cf-in{width:1195px}
 /* PC 는 캔버스가 3000px 이라 같은 px 이 모바일보다 훨씬 작아 보인다 — 타이포처럼 크게 */
-.rcv .cf-tx{width:600px;text-align:left}
+.rcv .cf-tx{width:560px;text-align:left}
 .rcv .cf-tt,.rcv .cf-sub,.rcv .cf-ds{text-align:left}
-.rcv .cf-sub{font-size:22px}
-.rcv .cf-tt{font-size:74px;line-height:1.22;margin-top:20px}
-.rcv .cf-ds{font-size:26px;margin-top:28px}
+.rcv .cf-sub{font-size:17px}
+.rcv .cf-tt{font-size:58px;line-height:1.24;margin-top:16px}
+.rcv .cf-ds{font-size:20px;margin-top:22px}
 .rcv .cf-ds p+p{margin-top:.7em}
-/* 오른쪽 절반에만 표지가 흐른다 — 왼쪽은 글만 남아 번잡하지 않다 */
-.rcv .cf-wall{right:0;width:50%;
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 24%);
-  mask-image:linear-gradient(90deg,transparent,#000 24%)}
-.rcv .cf-cols{gap:24px}
-.rcv .cf-cv{width:276px;height:394px;margin-bottom:24px}
+/* 오른쪽에 딱 3줄만, 화면 오른쪽 끝에 붙여서 — 잘린 줄이 보이지 않게 폭을 열 수에 맞춘다.
+   화면이 좁으면 표지가 함께 줄어 글과 겹치지 않는다(1920 기준 276px) */
+.rcv .cf{--cfw:clamp(150px,12.5vw,240px);--cfg:20px}
+.rcv .cf-wall{right:0;width:calc(var(--cfw) * 3 + var(--cfg) * 2)}
+.rcv .cf-cols{gap:var(--cfg)}
+.rcv .cf-cv{width:var(--cfw);aspect-ratio:276 / 394;height:auto;margin-bottom:var(--cfg)}
 `,
     mo: `
 .rcv .cf-hs{height:600px}
 .rcv .cf-hm{height:720px}
 .rcv .cf-hl{height:860px}
 .rcv .cf-in{width:84%}
-.rcv .cf-tx{width:100%;text-align:center}
+.rcv .cf-tx{width:100%;text-align:center;min-width:0}
 .rcv .cf-tt,.rcv .cf-sub,.rcv .cf-ds{text-align:center}
 .rcv .cf-sub{font-size:22px}
 .rcv .cf-tt{font-size:46px;line-height:1.32;margin-top:14px}
@@ -4596,6 +4598,7 @@ const FM = [
     {t:'sel', k:'fBody', l:'본문 폰트', o:FONT_OPTS},
     {t:'sel', k:'fHead', l:'제목 폰트', o:FONT_OPTS}
   ]},
+  {t:'custom', render: () => '<div class="f" id="fwBox" style="display:none;margin-top:-4px"><div class="hint" id="fwMsg"></div></div>'},
   {t:'text', k:'fHeadExtra', l:'제목에 쓸 다른 폰트 이름 (선택)', ph:'예: YKPureunSup', h:'목록에 없는 폰트를 제목에 쓸 때만 입력하세요. 교보 페이지에 그 폰트가 있어야 보여요.'}
 ];
 const CM = [
@@ -4725,6 +4728,8 @@ function buildCSS(s, m, mods, animCss){
   const BASE_SHARED = `
 .rcv{position:relative;font-family:var(--f-body);color:#222;letter-spacing:-.02em;line-height:1.6;word-break:keep-all;overflow-wrap:break-word;overflow-x:hidden;width:100%;text-align:left}
 .rcv .e_hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);border:0}
+/* 교보 공통 CSS 가 .e_notice p · li 에 'Noto Sans KR' 을 직접 걸어 둬서 본문 폰트 설정이 유의사항만 비켜 간다 */
+.rcv .e_notice p,.rcv .e_notice ul li,.rcv .e_notice ul li strong{font-family:inherit}
 .rcv *{box-sizing:border-box;margin:0;padding:0}
 .rcv ul,.rcv li{list-style:none}
 .rcv img{display:block;max-width:100%;height:auto;border:0}
@@ -4947,10 +4952,14 @@ function lint(code, mode){
   const okMk = mk.length === 4 && mk.filter(x=>x[0]==='o').every(x => mk.includes('c:'+x.slice(2)));
   add(okMk, '여는 · 닫는 마커 주석이 쌍으로 있음 (// 포함)');
   add(/<section[^>]*>\s*<h2 class="e_hidden">/.test(code), '첫 자식이 <h2 class="e_hidden">');
-  MODS.forEach(mod => { if(mod.lint) mod.lint(code, mode, add); });
+  /* 화면에 실제로 들어간 영역만 점검한다 — 빼 둔 영역의 규칙까지 보면 늘 실패로 뜬다 */
+  const usedMods = activeInsts().map(x => x.m).filter((x, i, A) => A.indexOf(x) === i);
+  usedMods.forEach(mod => { if(mod.lint) mod.lint(code, mode, add); });
   if(m){
     add(/text-size-adjust\s*:\s*100%/.test(css) && new RegExp('#'+id+'\\s*\\{[^}]*overflow-x\\s*:\\s*hidden').test(css), '모바일: text-size-adjust · overflow-x:hidden');
-    add(/min-width\s*:\s*0/.test(css), '모바일: flex 자식 min-width:0');
+    /* flex · grid 를 쓰지 않는 영역에는 해당 없는 규칙이라 묻지 않는다 */
+    const usesFlex = /display\s*:\s*(inline-)?(flex|grid)/.test(css);
+    add(!usesFlex || /min-width\s*:\s*0/.test(css), '모바일: flex 자식 min-width:0', usesFlex ? '' : '(flex 미사용)');
     add(/overflow-wrap\s*:\s*break-word/.test(css) && /word-break\s*:\s*keep-all/.test(css), '모바일: word-break:keep-all + overflow-wrap:break-word');
   } else {
     add(new RegExp('#'+id+'\\s*\\{[^}]*overflow-x\\s*:\\s*hidden').test(css), '컨테이너만 overflow-x:hidden (조상 overflow:hidden 없음)');
@@ -5059,6 +5068,10 @@ function buildForm(){
   syncCond();
   $$('[data-imgf]').forEach(w => syncImg(w.dataset.imgf));
   MODS.forEach(x => { if(x.afterForm) x.afterForm(); });
+  syncFontWarn();
+  /* 웹폰트가 늦게 도착할 수 있어 한 번 더 */
+  try{ if(document.fonts && document.fonts.ready) document.fonts.ready.then(syncFontWarn); }catch(e){}
+  setTimeout(syncFontWarn, 1500);
   renderOrder();
   $$('.card').forEach(setChev);
 }
@@ -5206,6 +5219,36 @@ $('#pvW').addEventListener('change', () => { try{ localStorage.setItem(KEY + '_p
 $('#pvZoom').addEventListener('change', () => { if(tab==='prev') fit(); });
 
 /* ═══════ 이벤트 연결 ═══════ */
+/* 고른 폰트가 지금 이 화면에 없으면 알려 준다 — 글꼴 파일이 없는 교보 전용 폰트는
+   미리보기에서 Pretendard 로 대체돼 "설정이 안 먹는" 것처럼 보이기 때문이다 */
+let _fcv = null;
+/* document.fonts.check 는 대체 글꼴로도 true 를 돌려주므로, 글자 폭을 재서 판단한다 */
+function hasFont(name){
+  if(!name) return true;
+  _fcv = _fcv || document.createElement('canvas').getContext('2d');
+  const t = 'ABCMW가나다힣0123456789';
+  return ['monospace', 'serif', 'sans-serif'].some(base => {
+    _fcv.font = `72px ${base}`; const w0 = _fcv.measureText(t).width;
+    _fcv.font = `72px "${name}", ${base}`;
+    return Math.abs(_fcv.measureText(t).width - w0) > 0.5;
+  });
+}
+function fontMissing(key){
+  const f = fontOf(key); if(f[3]) return '';            /* 우리가 직접 불러오는 폰트 */
+  const fam = f[2].split(',')[0].replace(/['"]/g, '').trim();
+  if(!fam || fam === 'Pretendard') return '';           /* 기본 폰트는 못 받아도 시스템 고딕으로 자연스럽게 대체된다 */
+  try{ return hasFont(fam) ? '' : f[1]; }catch(e){ return ''; }
+}
+function syncFontWarn(){
+  const box = $('#fwBox'); if(!box) return;
+  const names = [];
+  [S.fBody, S.fHead].forEach(k => { const n = fontMissing(k); if(n && names.indexOf(n) < 0) names.push(n); });
+  const ex = (S.fHeadExtra || '').trim();
+  if(ex){ try{ if(!hasFont(ex.replace(/["']/g, ''))) names.push(ex); }catch(e){} }
+  if(!names.length){ box.style.display = 'none'; return; }
+  box.style.display = '';
+  $('#fwMsg').innerHTML = `${esc(names.join(' · '))} 은(는) 이 컴퓨터에 설치돼 있지 않아 <b>미리보기에서는 Pretendard 로 대신 보여요.</b> 설정은 코드에 그대로 들어가므로, 교보 페이지에 그 폰트가 있으면 등록한 화면에서는 고르신 폰트로 나옵니다.`;
+}
 function onField(e){
   const t = e.target, k = t.dataset && t.dataset.k; if(!k) return;
   S[k] = t.type==='checkbox' ? t.checked : t.value;
@@ -5213,6 +5256,7 @@ function onField(e){
   if(/Url$/.test(k)){ const base = k.slice(0,-3); if(document.querySelector(`[data-imgf="${base}"]`)) syncImg(base); }
   if(k.startsWith('use_')){ const c = $('#card_'+k.slice(4)); if(c) c.classList.toggle('off', !t.checked); }
   syncCond();
+  if(k === 'fBody' || k === 'fHead' || k === 'fHeadExtra') syncFontWarn();
   sched();
 }
 document.addEventListener('input', onField);
