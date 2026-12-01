@@ -261,6 +261,7 @@ pre.code{margin:0;background:#1c1c1e;border-radius:14px;padding:14px 16px;font-f
           <button type="button" data-pv="mo">모바일</button>
         </div>
         <span class="sp"></span>
+        <select id="pvW" style="width:auto;padding:7px 10px;font-size:12.5px" title="등록 화면 폭"><option value="1920">실제 화면 1920px</option><option value="2560">넓은 화면 2560px</option><option value="3000">캔버스 3000px</option></select>
         <select id="pvZoom" style="width:auto;padding:7px 10px;font-size:12.5px"><option value="fit">맞춤</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option></select>
         <span class="hint" id="pvInfo" style="margin:0"></span>
       </div>
@@ -470,7 +471,7 @@ function cfWall(B, s, cols){
 function cfBlock(s, m){
   const B = cfBooks(s.cfBooks);
   const bg = s.cfBg1 === s.cfBg2 ? s.cfBg1
-    : `linear-gradient(${s.cfDir === 'r' ? '135deg' : s.cfDir === 'u' ? '0deg' : '180deg'},${s.cfBg1} 0%,${s.cfBg2} 100%)`;
+    : `linear-gradient(${s.cfDir === 'r' ? 'to bottom right' : s.cfDir === 'u' ? 'to top' : 'to bottom'},${s.cfBg1} 0%,${s.cfBg2} 100%)`;
   const tx = `<div class="cf-tx">
     ${lines(s.cfSub).length ? `<p class="cf-sub">${lines(s.cfSub).map(esc).join('<br>')}</p>` : ''}
     ${lines(s.cfTitle).length ? `<h2 class="tt cf-tt cf-e${s.cfEm || 'n'}">${lines(s.cfTitle).map(l => `<span class="cf-k">${esc(l)}</span>`).join('<br>')}</h2>` : ''}
@@ -660,7 +661,7 @@ function thBlock(s){
   const dt = lines(s.thDate).length
     ? `<p class="th-dt">${lines(s.thDate).map(esc).join('<br>')}</p>` : '';
   const bg = s.thBg1 === s.thBg2 ? s.thBg1
-    : `linear-gradient(${s.thDir === 'r' ? '135deg' : s.thDir === 'u' ? '0deg' : '180deg'},${s.thBg1} 0%,${s.thBg2} 100%)`;
+    : `linear-gradient(${s.thDir === 'r' ? 'to bottom right' : s.thDir === 'u' ? 'to top' : 'to bottom'},${s.thBg1} 0%,${s.thBg2} 100%)`;
   return `<div class="sec th th-p-${s.thPad} th-a-${s.thAlign}" style="background:${bg}"><div class="th-in">
   ${tag}${sub}${tt}${ln}${bd}${dt}
 </div></div>`;
@@ -784,7 +785,7 @@ function bhBlock(s){
     ${lines(s.bhTitle).length ? `<h2 class="bh-tt">${lines(s.bhTitle).map(md).join('<br>')}</h2>` : ''}`;
   const body = paras(s.bhBody).length ? `<div class="bh-bd">${pHTML(s.bhBody)}</div>` : '';
   const im = `<div class="bh-im bh-w-${s.bhSize}">${img}</div>`;
-  const bg = s.bhBg1 === s.bhBg2 ? s.bhBg1 : `linear-gradient(${s.bhDir === 'r' ? '135deg' : s.bhDir === 'u' ? '0deg' : '180deg'},${s.bhBg1} 0%,${s.bhBg2} 100%)`;
+  const bg = s.bhBg1 === s.bhBg2 ? s.bhBg1 : `linear-gradient(${s.bhDir === 'r' ? 'to bottom right' : s.bhDir === 'u' ? 'to top' : 'to bottom'},${s.bhBg1} 0%,${s.bhBg2} 100%)`;
   return `<div class="sec bh" style="background:${bg}"><div class="bh-in">
   ${head}
   ${im}
@@ -885,7 +886,7 @@ function ahBlock(s){
   const head = `${lines(s.ahSub).length ? `<p class="ah-sub">${lines(s.ahSub).map(esc).join('<br>')}</p>` : ''}
     ${lines(s.ahTitle).length ? `<h2 class="ah-tt">${lines(s.ahTitle).map(md).join('<br>')}</h2>` : ''}`;
   const body = paras(s.ahBody).length ? `<div class="ah-bd">${pHTML(s.ahBody)}</div>` : '';
-  const bg = s.ahBg1 === s.ahBg2 ? s.ahBg1 : `linear-gradient(${s.ahDir === 'r' ? '135deg' : s.ahDir === 'u' ? '0deg' : '180deg'},${s.ahBg1} 0%,${s.ahBg2} 100%)`;
+  const bg = s.ahBg1 === s.ahBg2 ? s.ahBg1 : `linear-gradient(${s.ahDir === 'r' ? 'to bottom right' : s.ahDir === 'u' ? 'to top' : 'to bottom'},${s.ahBg1} 0%,${s.ahBg2} 100%)`;
   return `<div class="sec ah" style="background:${bg}"><div class="ah-in">
   ${head}
   ${im}
@@ -1529,7 +1530,7 @@ function blCard(s, b){
 function blBlock(s){
   const B = blBooks(s.blBooks);
   const bg = s.blBg1 === s.blBg2 ? s.blBg1
-    : `linear-gradient(${s.blDir === 'r' ? '135deg' : s.blDir === 'u' ? '0deg' : '180deg'},${s.blBg1} 0%,${s.blBg2} 100%)`;
+    : `linear-gradient(${s.blDir === 'r' ? 'to bottom right' : s.blDir === 'u' ? 'to top' : 'to bottom'},${s.blBg1} 0%,${s.blBg2} 100%)`;
   const head = `${lines(s.blSub).length ? `<p class="bl-sub">${lines(s.blSub).map(esc).join('<br>')}</p>` : ''}
     ${lines(s.blTitle).length ? `<h3 class="tt bl-tt">${lines(s.blTitle).map(esc).join('<br>')}</h3>` : ''}
     ${paras(s.blDesc).length ? `<div class="bl-ds">${pHTML(s.blDesc)}</div>` : ''}`;
@@ -1879,7 +1880,7 @@ function lbBlock(s, m){
   const L = lbList(s).filter(lbFull);
   const cards = L.map(x => lbCard(s, x)).join('');
   const bg = s.lbBg1 === s.lbBg2 ? s.lbBg1
-    : `linear-gradient(${s.lbDir === 'r' ? '135deg' : s.lbDir === 'u' ? '0deg' : '180deg'},${s.lbBg1} 0%,${s.lbBg2} 100%)`;
+    : `linear-gradient(${s.lbDir === 'r' ? 'to bottom right' : s.lbDir === 'u' ? 'to top' : 'to bottom'},${s.lbBg1} 0%,${s.lbBg2} 100%)`;
   const head = `${lines(s.lbSub).length ? `<p class="lb-sub">${lines(s.lbSub).map(esc).join('<br>')}</p>` : ''}
     ${lines(s.lbTitle).length ? `<h3 class="tt lb-tt">${lines(s.lbTitle).map(esc).join('<br>')}</h3>` : ''}
     ${paras(s.lbDesc).length ? `<div class="lb-ds">${pHTML(s.lbDesc)}</div>` : ''}`;
@@ -2341,7 +2342,7 @@ function p1Block(s, m){
   const L = p1Pick(s);
   const cards = L.map(x => p1Card(s, x)).join('');
   const bg = s.p1Bg1 === s.p1Bg2 ? s.p1Bg1
-    : `linear-gradient(${s.p1Dir === 'r' ? '135deg' : s.p1Dir === 'u' ? '0deg' : '180deg'},${s.p1Bg1} 0%,${s.p1Bg2} 100%)`;
+    : `linear-gradient(${s.p1Dir === 'r' ? 'to bottom right' : s.p1Dir === 'u' ? 'to top' : 'to bottom'},${s.p1Bg1} 0%,${s.p1Bg2} 100%)`;
   const head = `${lines(s.p1Sub).length ? `<p class="p1-sub">${lines(s.p1Sub).map(esc).join('<br>')}</p>` : ''}
     ${lines(s.p1Title).length ? `<h3 class="tt p1-tt">${lines(s.p1Title).map(esc).join('<br>')}</h3>` : ''}
     ${paras(s.p1Desc).length ? `<div class="p1-ds">${pHTML(s.p1Desc)}</div>` : ''}`;
@@ -3340,7 +3341,7 @@ function ivBlock(s){
     const a = paras(x.a).length ? `<div class="iv-r iv-a"><div class="iv-bb">${pHTML(x.a)}</div><span class="iv-av">${av ? `<img src="${escA(av)}" alt="${escA(s.ivWho || '작가')}">` : ''}</span></div>` : '';
     return q + a;
   }).join('');
-  const DIR = {d:'180deg', u:'0deg', r:'135deg', l:'225deg'};
+  const DIR = {d:'to bottom', u:'to top', r:'to bottom right', l:'to bottom left'};
   const bg = s.ivBg1 === s.ivBg2 ? s.ivBg1 : `linear-gradient(${DIR[s.ivBgDir] || DIR.d},${s.ivBg1} 0%,${s.ivBg2} 100%)`;
   return `<div class="sec iv" style="background:${bg}"><div class="iv-in">
   ${lines(s.ivSub).length ? `<p class="iv-sub">${lines(s.ivSub).map(esc).join('<br>')}</p>` : ''}
@@ -4421,7 +4422,7 @@ const lkHas = s => lines(s.lkTitle).length > 0 || lines(s.lkSub).length > 0 || p
 function lkBlock(s){
   const B = lkBtns(s.lkBtns);
   const bg = s.lkBg1 === s.lkBg2 ? s.lkBg1
-    : `linear-gradient(${s.lkDir === 'r' ? '135deg' : s.lkDir === 'u' ? '0deg' : '180deg'},${s.lkBg1} 0%,${s.lkBg2} 100%)`;
+    : `linear-gradient(${s.lkDir === 'r' ? 'to bottom right' : s.lkDir === 'u' ? 'to top' : 'to bottom'},${s.lkBg1} 0%,${s.lkBg2} 100%)`;
   const head = `${lines(s.lkSub).length ? `<p class="lk-sub">${lines(s.lkSub).map(esc).join('<br>')}</p>` : ''}
     ${lines(s.lkTitle).length ? `<h3 class="tt lk-tt">${lines(s.lkTitle).map(esc).join('<br>')}</h3>` : ''}
     ${paras(s.lkDesc).length ? `<div class="lk-ds">${pHTML(s.lkDesc)}</div>` : ''}`;
@@ -4814,7 +4815,7 @@ function bgAllCss(s, m){
   const base = s.bgA1;
   if(s.bgAKind !== 'dot' && s.bgAKind !== 'hl' && s.bgAKind !== 'vl' && s.bgAKind !== 'gd'){
     const bg = s.bgA1 === s.bgA2 ? s.bgA1
-      : `linear-gradient(${s.bgADir === 'r' ? '135deg' : s.bgADir === 'u' ? '0deg' : '180deg'},${s.bgA1} 0%,${s.bgA2} 100%)`;
+      : `linear-gradient(${s.bgADir === 'r' ? 'to bottom right' : s.bgADir === 'u' ? 'to top' : 'to bottom'},${s.bgA1} 0%,${s.bgA2} 100%)`;
     return `background:${bg}`;
   }
   let o = parseFloat(s.bgAOpa);
@@ -4836,9 +4837,9 @@ function bgAllCss(s, m){
     return `background-color:${base};background-image:${dot},${dot};background-size:${g} ${g};background-position:0 0,calc(${g} / 2) calc(${g} / 2);background-repeat:repeat`;
   }
   if(s.bgAKind === 'gd')
-    return `background-color:${base};background-image:${line('180deg')},${line('90deg')};background-repeat:repeat`;
-  const deg = s.bgAKind === 'hl' ? '180deg' : '90deg';
-  const cutDeg = s.bgAKind === 'hl' ? '90deg' : '180deg';
+    return `background-color:${base};background-image:${line('to bottom')},${line('90deg')};background-repeat:repeat`;
+  const deg = s.bgAKind === 'hl' ? 'to bottom' : '90deg';
+  const cutDeg = s.bgAKind === 'hl' ? '90deg' : 'to bottom';
   const img = s.bgADash ? `${cut(cutDeg)},${line(deg)}` : line(deg);
   return `background-color:${base};background-image:${img};background-repeat:repeat`;
 }
@@ -5166,13 +5167,20 @@ function setPv(m){
   $$('#pvSeg button,#cdSeg button').forEach(b => b.classList.toggle('on', b.dataset.pv===m));
   refresh();
 }
+/* 등록 화면 폭 — 실제 이벤트 페이지(.event_wrap)는 브라우저 폭을 그대로 쓴다(min 1200px).
+   3000px 은 디자인 캔버스일 뿐이라, 기본은 실무에서 가장 흔한 1920px 로 본다 */
+function pcW(){
+  const v = +($('#pvW') && $('#pvW').value) || 1920;
+  return v;
+}
 function fit(){
   const st = $('#stage'), fr = $('#frame'), fw = $('#fw');
-  const W = st.clientWidth - 24, w = pv==='mo' ? 375 : PC_W, z = $('#pvZoom').value;
+  const W = st.clientWidth - 24, w = pv==='mo' ? 375 : pcW(), z = $('#pvZoom').value;
+  $('#pvW').classList.toggle('hide', pv === 'mo');
   const sc = z==='fit' ? Math.min(pv==='mo' ? 1.4 : 1, W/w) : +z;
   fr.style.width = w+'px'; fr.style.height = frameH+'px'; fr.style.transform = `scale(${sc})`;
   fw.style.width = Math.round(w*sc)+'px'; fw.style.height = Math.round(frameH*sc)+'px';
-  $('#pvInfo').textContent = `${pv==='mo'?`모바일 ${MO_W}px 기준 (375px 화면으로 보기)`:`PC ${PC_W}px 기준`} · 배율 ${Math.round(sc*100)}%`;
+  $('#pvInfo').textContent = `${pv==='mo'?`모바일 ${MO_W}px 기준 (375px 화면으로 보기)`:`PC ${w}px 화면에서 보는 모습`} · 배율 ${Math.round(sc*100)}%`;
 }
 function short(code){ return code.replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g, m => `data:image;base64,[이미지 ${kb(m.length)} — 표시 생략]`); }
 function refresh(){
@@ -5194,6 +5202,7 @@ window.addEventListener('message', e => {
   }
 });
 window.addEventListener('resize', () => { if(tab==='prev') fit(); });
+$('#pvW').addEventListener('change', () => { try{ localStorage.setItem(KEY + '_pvw', $('#pvW').value); }catch(e){} fit(); });
 $('#pvZoom').addEventListener('change', () => { if(tab==='prev') fit(); });
 
 /* ═══════ 이벤트 연결 ═══════ */
@@ -5443,6 +5452,7 @@ $('#pickList').addEventListener('click', e => {
 });
 
 /* 시작 */
+try{ const w0 = localStorage.getItem(KEY + '_pvw'); if(w0 && [...$('#pvW').options].some(o => o.value === w0)) $('#pvW').value = w0; }catch(e){}
 load().then(() => { buildForm(); setSaveStatus(true, '불러옴'); setTab('edit'); showPick(!Array.isArray(S.picked) && MODS.length > 1); });
 </script>
 </body>
