@@ -211,7 +211,7 @@ pre.code{margin:0;background:#1c1c1e;border-radius:14px;padding:14px 16px;font-f
     <div class="card" id="cardOrder">
       <div class="ch" data-toggle><span class="badge">순서</span><h2>영역 순서</h2><span class="ds">위에서 아래 순서대로 페이지에 들어가요</span><span class="sp"></span><span class="chev"></span></div>
       <div class="cb"><div id="ordList" style="margin-top:12px"></div>
-        <div class="hint">↑ ↓ 로 순서를 바꾸면 미리보기와 HTML 코드에 바로 반영돼요. 영역을 넣고 빼려면 위쪽 '← 영역 다시 고르기'를 눌러 주세요.</div></div>
+        <div class="hint">↑ ↓ 로 순서를 바꾸고 ✕ 로 그 영역을 뺄 수 있어요. 바꾼 내용은 미리보기와 HTML 코드에 바로 반영돼요. 뺀 영역에 적어 두신 내용은 그대로 남아 있어, 위쪽 '← 영역 다시 고르기'로 다시 넣으면 그대로 돌아와요.</div></div>
     </div>
     <div class="card">
       <div class="bar one">
@@ -5320,7 +5320,8 @@ function renderOrder(){
   box.innerHTML = L.map((x, i) => `<div class="gi"><span class="no2">${i+1}</span>
     <span class="gn" style="font-weight:700;color:var(--ink)">${esc(instName(x))}</span>
     <button type="button" class="mini" data-ord="up:${i}" title="위로"${i === 0 ? ' disabled' : ''}>↑</button>
-    <button type="button" class="mini" data-ord="dn:${i}" title="아래로"${i === L.length-1 ? ' disabled' : ''}>↓</button></div>`).join('');
+    <button type="button" class="mini" data-ord="dn:${i}" title="아래로"${i === L.length-1 ? ' disabled' : ''}>↓</button>
+    <button type="button" class="mini x" data-ord="rm:${i}" title="이 영역 빼기">✕</button></div>`).join('');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ord]'); if(!b) return;
@@ -5328,6 +5329,16 @@ document.addEventListener('click', e => {
   const [a, i] = b.dataset.ord.split(':'), n = +i, L = S.picked;
   if(a === 'up' && n > 0) [L[n-1], L[n]] = [L[n], L[n-1]];
   if(a === 'dn' && n < L.length-1) [L[n+1], L[n]] = [L[n], L[n+1]];
+  if(a === 'rm'){
+    if(L.length < 2){ toast('영역을 모두 뺄 수는 없어요.'); return; }
+    const id = L[n], suf = sufOf(id);
+    /* 복제본은 적어 둔 내용까지 함께 지워지므로 한 번 물어본다 */
+    if(suf && !confirm('이 복제본을 삭제할까요? 적어 두신 내용도 함께 지워져요.')) return;
+    L.splice(n, 1);
+    if(suf){ const m = modOf(id); for(const k in (m && m.defaults || {})) delete S[k + suf]; }
+    saveNow();
+    toast(suf ? '삭제했어요.' : '영역에서 뺐어요. 적어 두신 내용은 그대로 남아 있어요.');
+  }
   renderOrder(); buildForm(); sched();
 });
 
