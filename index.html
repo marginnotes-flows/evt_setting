@@ -474,7 +474,7 @@ function cfBlock(s, m){
     : `linear-gradient(${s.cfDir === 'r' ? 'to bottom right' : s.cfDir === 'u' ? 'to top' : 'to bottom'},${s.cfBg1} 0%,${s.cfBg2} 100%)`;
   const tx = `<div class="cf-tx">
     ${lines(s.cfSub).length ? `<p class="cf-sub">${lines(s.cfSub).map(esc).join('<br>')}</p>` : ''}
-    ${lines(s.cfTitle).length ? `<h2 class="tt cf-tt cf-e${s.cfEm || 'n'}">${lines(s.cfTitle).map(l => `<span class="cf-k">${esc(l)}</span>`).join('<br>')}</h2>` : ''}
+    ${lines(s.cfTitle).length ? `<h2 class="tt cf-tt cf-s-${s.cfSize || 'm'} cf-e${s.cfEm || 'n'}">${lines(s.cfTitle).map(l => `<span class="cf-k">${esc(l)}</span>`).join('<br>')}</h2>` : ''}
     ${paras(s.cfDesc).length ? `<div class="cf-ds">${pHTML(s.cfDesc)}</div>` : ''}
   </div>`;
   /* 모바일 가로 흐름 — 글 아래에 표지가 옆으로 흐른다. 글이 표지 위에 얹히지 않아 읽기 편하다 */
@@ -500,7 +500,7 @@ registerModule({
   defaults: {
     use_cf: true, cfBg1: '#5b7cf0', cfBg2: '#9d63d8', cfDir: 'r',
     cfSub: '', cfTitle: '한 해의 책을 돌아보며', cfDesc: '교보문고가 선택한 책부터 독자들이 많이 찾은 책까지\n**올해를 함께한 책들을 한자리에 모았습니다.**',
-    cfBooks: '', cfC: 'w', cfEm: 'n', cfEmC: '#ffd84d', cfH: 'm', cfMoL: 'h', cfSpeed: 'm', cfVeil: '76', use_cfLink: false
+    cfBooks: '', cfC: 'w', cfSize: 'm', cfEm: 'n', cfEmC: '#ffd84d', cfH: 'm', cfMoL: 'h', cfSpeed: 'm', cfVeil: '76', use_cfLink: false
   },
   schema: {
     id: 'cf', t: '표지 흐름 헤더',
@@ -517,6 +517,7 @@ registerModule({
         {t:'sel', k:'cfEm', l:'제목 강조', o:[['n','없음'],['h','형광펜'],['u','밑줄']]},
         {t:'color', k:'cfEmC', l:'강조색', when: s => s.cfEm !== 'n', h:'형광펜은 이 색이 투명도 50% 로 깔리고, 밑줄은 고른 색 그대로 들어가요.'}
       ]},
+      {t:'sel', k:'cfSize', l:'제목 크기', o:[['s','작게'],['m','보통'],['l','크게']], h:'텍스트 헤더와 같은 크기 기준이에요.'},
       {t:'area', k:'cfTitle', l:'제목', r:2, h:'줄바꿈 = 줄 나눔 · 비워 두면 표시되지 않아요.'},
       {t:'area', k:'cfDesc', l:'설명', r:3, h:'빈 줄 = 문단 나눔 · **문구**로 감싸면 굵게 · 비워 두면 표시되지 않아요.'},
       {t:'area', k:'cfBooks', l:'흐를 표지', r:7, ph: CF_PH,
@@ -575,9 +576,12 @@ registerModule({
 /* PC 는 캔버스가 3000px 이라 같은 px 이 모바일보다 훨씬 작아 보인다 — 타이포처럼 크게 */
 .rcv .cf-tx{width:560px;text-align:left}
 .rcv .cf-tt,.rcv .cf-sub,.rcv .cf-ds{text-align:left}
-.rcv .cf-sub{font-size:17px}
-.rcv .cf-tt{font-size:58px;line-height:1.24;margin-top:16px}
-.rcv .cf-ds{font-size:20px;margin-top:22px}
+.rcv .cf-sub{font-size:23px}
+.rcv .cf-tt{margin-top:16px}
+.rcv .cf-s-s{font-size:40px;line-height:1.38}
+.rcv .cf-s-m{font-size:52px;line-height:1.34}
+.rcv .cf-s-l{font-size:72px;line-height:1.3}
+.rcv .cf-ds{font-size:21px;margin-top:26px}
 .rcv .cf-ds p+p{margin-top:.7em}
 /* 오른쪽에 딱 3줄만, 화면 오른쪽 끝에 붙여서 — 잘린 줄이 보이지 않게 폭을 열 수에 맞춘다.
    화면이 좁으면 표지가 함께 줄어 글과 겹치지 않는다(1920 기준 276px) */
@@ -593,9 +597,12 @@ registerModule({
 .rcv .cf-in{width:84%}
 .rcv .cf-tx{width:100%;text-align:center;min-width:0}
 .rcv .cf-tt,.rcv .cf-sub,.rcv .cf-ds{text-align:center}
-.rcv .cf-sub{font-size:22px}
-.rcv .cf-tt{font-size:46px;line-height:1.32;margin-top:14px}
-.rcv .cf-ds{font-size:26px;margin-top:20px}
+.rcv .cf-sub{font-size:29px}
+.rcv .cf-tt{margin-top:18px}
+.rcv .cf-s-s{font-size:46px;line-height:1.38}
+.rcv .cf-s-m{font-size:58px;line-height:1.34}
+.rcv .cf-s-l{font-size:66px;line-height:1.3}
+.rcv .cf-ds{font-size:28px;margin-top:24px}
 .rcv .cf-ds p+p{margin-top:.7em}
 /* 모바일 세로 흐름 — 표지가 가로를 채우고 그 위에 가림막. 위아래로는 배경만 보이는 띠를 남긴다 */
 .rcv .cf-wall{left:0;right:0;top:88px;bottom:88px}
@@ -821,7 +828,7 @@ function bhBlock(s){
   const lk = (s.bhLink || '').trim();
   if(/^https?:\/\//.test(lk)) img = `<a href="${escA(lk)}" target="_blank" rel="noopener noreferrer">${img}</a>`;
   const head = `${lines(s.bhSub).length ? `<p class="bh-sub">${lines(s.bhSub).map(esc).join('<br>')}</p>` : ''}
-    ${lines(s.bhTitle).length ? `<h2 class="bh-tt">${lines(s.bhTitle).map(md).join('<br>')}</h2>` : ''}`;
+    ${lines(s.bhTitle).length ? `<h2 class="bh-tt bh-s-${s.bhSize || 'm'}">${lines(s.bhTitle).map(md).join('<br>')}</h2>` : ''}`;
   const body = paras(s.bhBody).length ? `<div class="bh-bd">${pHTML(s.bhBody)}</div>` : '';
   const im = `<div class="bh-im bh-w-${s.bhSize}">${img}</div>`;
   const bg = s.bhBg1 === s.bhBg2 ? s.bhBg1 : `linear-gradient(${s.bhDir === 'r' ? 'to bottom right' : s.bhDir === 'u' ? 'to top' : 'to bottom'},${s.bhBg1} 0%,${s.bhBg2} 100%)`;
@@ -838,7 +845,7 @@ registerModule({
   defaults: {
     use_bh: true, bhBg1: '#eef3f8', bhBg2: '#ffffff', bhDir: 'd', bhC: 'k', bhSize: 'm',
     bhSub: '올해 가장 많이 읽힌 한 권',
-    bhTitle: '**물고기는**\n존재하지 않는다',
+    bhSize: 'm', bhTitle: '**물고기는**\n존재하지 않는다',
     bhBody: '무던해 보이지만 누구보다 예민한 당신을 위한 심리학.\n예민함의 특성을 이해하고, 긴장과 불안에서 벗어나 삶의 균형을 찾는 방법을 알려 드립니다.',
     bhCoverUrl: '', bhLink: ''
   },
@@ -852,6 +859,7 @@ registerModule({
       ]},
       {t:'tc', k:'bhC', l:'글자색'},
       {t:'area', k:'bhSub', l:'서브 제목', r:2, h:'줄바꿈 = 줄 나눔'},
+      {t:'sel', k:'bhSize', l:'제목 크기', o:[['s','작게'],['m','보통'],['l','크게']], h:'텍스트 헤더와 같은 크기 기준이에요.'},
       {t:'area', k:'bhTitle', l:'제목', r:2, h:'줄바꿈 = 줄 나눔 · **문구**로 감싸면 강조 색으로 표시돼요.'},
       {t:'area', k:'bhBody', l:'상세 텍스트', r:5, h:'빈 줄 = 문단 나눔 · **문구**로 감싸면 굵게 · 비워 두면 표시되지 않아요.'},
       {t:'img', k:'bhCover', l:'도서 표지 이미지', sz:'세로형(2:3) 권장 · PC 300px 폭으로 표시 · 권장 600 × 900px'},
@@ -876,8 +884,11 @@ registerModule({
     pc: `
 .rcv .bh{padding:96px 0 100px}
 .rcv .bh-in{width:1195px;max-width:96%}
-.rcv .bh-sub{font-size:20px;line-height:1.5}
-.rcv .bh-tt{font-size:46px;line-height:1.35;margin-top:16px}
+.rcv .bh-sub{font-size:23px;line-height:1.5}
+.rcv .bh-tt{margin-top:16px}
+.rcv .bh-s-s{font-size:40px;line-height:1.38}
+.rcv .bh-s-m{font-size:52px;line-height:1.34}
+.rcv .bh-s-l{font-size:72px;line-height:1.3}
 .rcv .bh-im{margin-top:48px}
 .rcv .bh-w-s{width:220px}
 .rcv .bh-w-m{width:300px}
@@ -887,8 +898,11 @@ registerModule({
     mo: `
 .rcv .bh{padding:88px 0 92px}
 .rcv .bh-in{width:84%}
-.rcv .bh-sub{font-size:26px;line-height:1.5}
-.rcv .bh-tt{font-size:52px;line-height:1.35;margin-top:18px}
+.rcv .bh-sub{font-size:29px;line-height:1.5}
+.rcv .bh-tt{margin-top:18px}
+.rcv .bh-s-s{font-size:46px;line-height:1.38}
+.rcv .bh-s-m{font-size:58px;line-height:1.34}
+.rcv .bh-s-l{font-size:66px;line-height:1.3}
 .rcv .bh-im{margin-top:52px}
 .rcv .bh-in,.rcv .bh-im{min-width:0}
 .rcv .bh-w-s{width:44%}
@@ -923,7 +937,7 @@ function ahBlock(s){
   const cap = lines(s.ahCap).length ? `<p class="ah-cap">${lines(s.ahCap).map(esc).join('<br>')}</p>` : '';
   const im = `<div class="ah-imw ah-w-${s.ahSize}"><div class="ah-im ah-f-${s.ahShape}">${img}</div>${cap}</div>`;
   const head = `${lines(s.ahSub).length ? `<p class="ah-sub">${lines(s.ahSub).map(esc).join('<br>')}</p>` : ''}
-    ${lines(s.ahTitle).length ? `<h2 class="ah-tt">${lines(s.ahTitle).map(md).join('<br>')}</h2>` : ''}`;
+    ${lines(s.ahTitle).length ? `<h2 class="ah-tt ah-s-${s.ahSize || 'm'}">${lines(s.ahTitle).map(md).join('<br>')}</h2>` : ''}`;
   const body = paras(s.ahBody).length ? `<div class="ah-bd">${pHTML(s.ahBody)}</div>` : '';
   const bg = s.ahBg1 === s.ahBg2 ? s.ahBg1 : `linear-gradient(${s.ahDir === 'r' ? 'to bottom right' : s.ahDir === 'u' ? 'to top' : 'to bottom'},${s.ahBg1} 0%,${s.ahBg2} 100%)`;
   return `<div class="sec ah" style="background:${bg}"><div class="ah-in">
@@ -940,7 +954,7 @@ registerModule({
     use_ah: true, ahBg1: '#f3efe8', ahBg2: '#ffffff', ahDir: 'd', ahC: 'k', ahSize: 'm',
     ahShape: 'arch', ahBd: '', ahBdW: '0',
     ahSub: '이달의 작가',
-    ahTitle: '**작가 이름**\n작가의 책장',
+    ahSize: 'm', ahTitle: '**작가 이름**\n작가의 책장',
     ahBody: '작가를 소개하는 글을 입력해 주세요.\n대표작과 수상 이력, 독자에게 전하고 싶은 메시지를 담으면 좋습니다.',
     ahPhotoUrl: '', ahWho: '', ahCap: ''
   },
@@ -954,6 +968,7 @@ registerModule({
       ]},
       {t:'tc', k:'ahC', l:'글자색'},
       {t:'area', k:'ahSub', l:'서브 제목', r:2, h:'줄바꿈 = 줄 나눔'},
+      {t:'sel', k:'ahSize', l:'제목 크기', o:[['s','작게'],['m','보통'],['l','크게']], h:'텍스트 헤더와 같은 크기 기준이에요.'},
       {t:'area', k:'ahTitle', l:'제목', r:2, h:'줄바꿈 = 줄 나눔 · **문구**로 감싸면 강조 색으로 표시돼요.'},
       {t:'area', k:'ahBody', l:'상세 텍스트', r:5, h:'빈 줄 = 문단 나눔 · **문구**로 감싸면 굵게 · 비워 두면 표시되지 않아요.'},
       {t:'img', k:'ahPhoto', l:'저자 이미지', sz:'세로형(3:4) 권장 · PC 320px 폭으로 표시 · 권장 900 × 1200px (원형은 1:1 권장)'},
@@ -992,8 +1007,11 @@ registerModule({
     pc: `
 .rcv .ah{padding:96px 0 100px}
 .rcv .ah-in{width:1195px;max-width:96%}
-.rcv .ah-sub{font-size:20px;line-height:1.5}
-.rcv .ah-tt{font-size:46px;line-height:1.35;margin-top:16px}
+.rcv .ah-sub{font-size:23px;line-height:1.5}
+.rcv .ah-tt{margin-top:16px}
+.rcv .ah-s-s{font-size:40px;line-height:1.38}
+.rcv .ah-s-m{font-size:52px;line-height:1.34}
+.rcv .ah-s-l{font-size:72px;line-height:1.3}
 .rcv .ah-imw{margin-top:48px}
 .rcv .ah-w-s{width:240px}
 .rcv .ah-w-m{width:320px}
@@ -1004,8 +1022,11 @@ registerModule({
     mo: `
 .rcv .ah{padding:88px 0 92px}
 .rcv .ah-in{width:84%}
-.rcv .ah-sub{font-size:26px;line-height:1.5}
-.rcv .ah-tt{font-size:52px;line-height:1.35;margin-top:18px}
+.rcv .ah-sub{font-size:29px;line-height:1.5}
+.rcv .ah-tt{margin-top:18px}
+.rcv .ah-s-s{font-size:46px;line-height:1.38}
+.rcv .ah-s-m{font-size:58px;line-height:1.34}
+.rcv .ah-s-l{font-size:66px;line-height:1.3}
 .rcv .ah-imw{margin-top:52px;min-width:0}
 .rcv .ah-w-s{width:46%}
 .rcv .ah-w-m{width:58%}
