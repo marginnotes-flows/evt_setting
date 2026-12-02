@@ -623,7 +623,8 @@ registerModule({
       /* 모바일 가로 흐름 — 한 벌 길이만큼 왼쪽으로 밀면 끊김 없이 이어진다 */
       if(m && (s.cfMoL || 'h') === 'h'){
         if(s.cfSpeed === 'x') return '';
-        const n = Math.min(BN, 14), per = {s: 2.6, m: 2, f: 1.5}[s.cfSpeed] || 2;
+        /* PC·세로 흐름과 같은 기준 — 표지 한 장이 지나가는 데 걸리는 시간을 맞춘다 */
+        const n = Math.min(BN, 14), per = {s: 9, m: 7, f: 5}[s.cfSpeed] || 7;
         const d = +(n * per).toFixed(1);
         return `
 @-webkit-keyframes __NS__-cfx{from{-webkit-transform:translateX(0)}to{-webkit-transform:translateX(-50%)}}
