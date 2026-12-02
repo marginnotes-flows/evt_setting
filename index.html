@@ -4865,6 +4865,12 @@ function scopeAnim(css, tok){
   if(!tok || !css) return css;
   return css.replace(/__NS__-([A-Za-z0-9]+)/g, (mm, n) => '__NS__-' + n + tok).replace(/\.rcv /g, '.rcv .i' + tok + ' ');
 }
+/* 복제본은 CSS 쪽 토큰(__NS__-xxx)에 번호가 붙으므로, HTML 의 id·for·name 도 똑같이 맞춰 준다.
+   맞춰 주지 않으면 :checked 로 넘기는 슬라이드·탭이 전혀 동작하지 않는다 */
+function scopeIds(h, tok){
+  if(!tok || !h) return h;
+  return h.replace(/\b(id|for|name)="__NS__-([A-Za-z0-9]+)"/g, (mm, a, n) => `${a}="__NS__-${n}${tok}"`);
+}
 function addClass(h, cls){
   const i = h.indexOf('>'); if(i < 0) return h;
   const tag = h.slice(0, i).replace(/(\sclass=")([^"]*)"/, (mm, a2, v) => a2 + v + ' ' + cls + '"');
@@ -4930,7 +4936,7 @@ function build(mode){
     if(x.suf && x.m.vars) h = withVars(h, x.m.vars(x.s));
     const hasAnim = !!(x.m.css && x.m.css.anim);
     const tok = (x.m.multi && hasAnim) ? String(x.no) : '';
-    if(tok) h = addClass(h, 'i' + tok);
+    if(tok){ h = addClass(h, 'i' + tok); h = scopeIds(h, tok); }
     if(hasAnim) animParts.push(scopeAnim(x.m.css.anim(x.s, m), tok));
     parts.push(h); prevId = x.m.id;
   });
