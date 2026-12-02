@@ -65,6 +65,8 @@ textarea{resize:vertical;line-height:1.65;min-height:64px}
 /* fit 줄 — 보이는 칸이 몇 개든 가로를 똑같이 나눠 갖는다(조건부로 칸이 바뀌는 줄에 쓴다) */
 .rowf{display:flex;gap:0 12px}
 .rowf>.f{flex:1 1 0;min-width:0}
+/* 제목 줄을 단 토글은 옆 입력칸(41px) 한가운데에 오도록 */
+.swtop .bar{min-height:41px}
 .row2 .f{min-width:0}
 @media(max-width:520px){.row2{grid-template-columns:1fr}.rowf{flex-wrap:wrap}.rowf>.f{flex:1 1 100%}}
 .cf{display:flex;align-items:center;gap:10px;background:var(--field-bg);border:1.5px solid var(--line);border-radius:12px;padding:4px 10px}
@@ -1643,8 +1645,8 @@ const SCHEMA = {
     {t:'row', fit:true, f:[
       {t:'sel', k:'blView', l:'표시 방식', o:[['list','나열'],['slide','슬라이드']]},
       {t:'sel', k:'blCols', l:'가로 권수', when: s => s.blView !== 'slide', o:[['1','1권씩'],['2','2권씩'],['3','3권씩']]},
-      {t:'sw', k:'blAuto', lab:'자동 넘김', l:'', h:'끄면 점을 눌러 넘겨요.', when: s => s.blView === 'slide'},
-      {t:'text', k:'blSec', l:'자동 넘김(초)', ph:'4', when: s => s.blView === 'slide' && s.blAuto}
+      {t:'sw', k:'blAuto', lab:'자동 넘김', l:'', when: s => s.blView === 'slide'},
+      {t:'text', k:'blSec', l:'자동 넘김(초)', ph:'4', when: s => s.blView === 'slide'}
     ]},
     {t:'row', f:[{t:'color', k:'blBg1', l:'배경색 ①'}, {t:'color', k:'blBg2', l:'배경색 ②'}]},
     {t:'row', f:[
@@ -5109,7 +5111,7 @@ function fBody(f, suf, m){
     case 'tc':    return `<div class="f"><label>${f.l}</label><div class="sg" style="margin:0" data-tcg="${k}"><button type="button" class="tcb${v==='w'?' on':''}" data-tc="${k}:w"><i style="background:#fff"></i>흰색</button><button type="button" class="tcb${v==='k'?' on':''}" data-tc="${k}:k"><i style="background:#222"></i>검정</button></div></div>`;
     case 'sel':   return `<div class="f"><label>${f.l}</label><select data-k="${k}">${f.o.map(([val,lb]) => `<option value="${escA(val)}"${v===val?' selected':''}>${esc(lb)}</option>`).join('')}</select>${hint}</div>`;
     /* lab 을 주면 다른 입력칸처럼 위에 제목 줄이 생긴다 — 2단 줄에서 높이를 맞출 때 쓴다 */
-    case 'sw':    return `<div class="f">${f.lab?`<label>${f.lab}</label>`:''}<div class="bar"><label class="sw" style="margin:0"><input type="checkbox" data-k="${k}"${v?' checked':''}><i></i></label><span class="lb" style="margin:0">${f.l}</span></div>${hint}</div>`;
+    case 'sw':    return `<div class="f${f.lab?' swtop':''}">${f.lab?`<label>${f.lab}</label>`:''}<div class="bar"><label class="sw" style="margin:0"><input type="checkbox" data-k="${k}"${v?' checked':''}><i></i></label><span class="lb" style="margin:0">${f.l}</span></div>${hint}</div>`;
     case 'row':   return `<div class="${f.fit ? 'rowf' : 'row2'}">${f.f.map(x => fHTML(x, suf, m)).join('')}</div>`;
     case 'det':   return `<details class="det"><summary>${f.l}</summary>${f.f.map(x => fHTML(x, suf, m)).join('')}</details>`;
     case 'img':   return `<div class="f" data-imgf="${k}"><label>${f.l}</label>
