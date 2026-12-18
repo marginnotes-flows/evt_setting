@@ -1705,7 +1705,8 @@ registerModule({
 .rcv .bl-ds{opacity:.88}
 .rcv .bl-ds b{color:var(--pt)}
 .rcv .bl-ds p+p{margin-top:.7em}
-.rcv .bl-gd{display:grid;align-items:start}
+/* 칸 수가 딱 떨어지지 않는 마지막 줄도 가운데로 모이도록 flex 로 깐다 */
+.rcv .bl-gd{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start}
 .rcv .bl-bk{display:flex;min-width:0;background:var(--bl-cd);color:var(--c-blcd)}
 .rcv .bl-nb{background:transparent;color:var(--c-bl);padding:0}
 .rcv .bl-cv{display:flex;align-items:flex-end;justify-content:center}
@@ -1744,9 +1745,13 @@ registerModule({
 .rcv .bl-tt{font-size:40px;line-height:1.35;margin-top:14px}
 .rcv .bl-ds{font-size:19px;line-height:1.8;margin-top:22px}
 .rcv .bl-gd{margin-top:58px}
-.rcv .bl-c1{grid-template-columns:1fr;gap:78px}
-.rcv .bl-c2{grid-template-columns:repeat(2,minmax(0,300px));justify-content:center;gap:52px 30px}
-.rcv .bl-c3{grid-template-columns:repeat(3,minmax(0,240px));justify-content:center;gap:48px 24px}
+.rcv .bl-c1{gap:78px}
+.rcv .bl-c1>.bl-bk{width:100%}
+/* 한 줄에 들어갈 칸 수만큼만 폭을 열어 둔다 — 2권씩 300×2+30, 3권씩 240×3+24×2 */
+.rcv .bl-c2{gap:52px 30px;max-width:630px;margin-left:auto;margin-right:auto}
+.rcv .bl-c2>.bl-bk{width:300px;max-width:100%}
+.rcv .bl-c3{gap:48px 24px;max-width:768px;margin-left:auto;margin-right:auto}
+.rcv .bl-c3>.bl-bk{width:240px;max-width:100%}
 .rcv .bl-bk{border-radius:18px}
 .rcv .bl-bt{font-size:22px;line-height:1.45;margin-top:24px}
 .rcv .bl-ba{font-size:16px;line-height:1.5;margin-top:8px}
@@ -1779,10 +1784,13 @@ registerModule({
 .rcv .bl-tt{font-size:44px;line-height:1.35;margin-top:18px}
 .rcv .bl-ds{font-size:25px;line-height:1.8;margin-top:26px}
 .rcv .bl-gd{margin-top:56px}
-.rcv .bl-c1{grid-template-columns:1fr;gap:80px}
-.rcv .bl-c2{grid-template-columns:repeat(2,1fr);gap:52px 18px}
+.rcv .bl-c1{gap:80px}
+.rcv .bl-c1>.bl-bk{width:100%}
+.rcv .bl-c2{gap:52px 18px}
+.rcv .bl-c2>.bl-bk{width:calc(50% - 9px)}
 /* 3권씩은 칸이 좁아 글이 자주 끊긴다 — 바깥 여백을 조금 빌려 쓰고 칸 사이도 좁힌다 */
-.rcv .bl-c3{grid-template-columns:repeat(3,1fr);gap:34px 8px;width:106.8%;margin-left:-3.4%}
+.rcv .bl-c3{gap:34px 8px;width:106.8%;margin-left:-3.4%}
+.rcv .bl-c3>.bl-bk{width:calc(33.333% - 5.34px)}
 .rcv .bl-bk{border-radius:22px}
 .rcv .bl-bt{font-size:34px;line-height:1.45;margin-top:26px}
 .rcv .bl-ba{font-size:27px;line-height:1.5;margin-top:10px}
@@ -1854,11 +1862,12 @@ registerModule({
       out += `.rcv .bl-dts span{-webkit-animation:__NS__-bldt ${D}s linear infinite;animation:__NS__-bldt ${D}s linear infinite}\n`;
       /* 맨 앞 칸은 가운데로 오지 않으므로 항상 작게 둔다 */
       out += `.rcv .bl-sd1 .bl-cw{-webkit-animation:none;animation:none}\n`;
+      /* i번째 책이 가운데로 온 뒤에 커지도록, 점과 같은 방향(+)으로 차례를 미룬다 */
       for(let i = 1; i < n; i++){
-        const d = (-(i * sec)).toFixed(3);
+        const d = (i * sec).toFixed(3);
         out += `.rcv .bl-sd${i + 2} .bl-cw,.rcv .bl-si${i + 1}{-webkit-animation-delay:${d}s;animation-delay:${d}s}\n`;
       }
-      out += `.rcv .bl-sd${n + 2} .bl-cw{-webkit-animation-delay:${(-(n * sec)).toFixed(3)}s;animation-delay:${(-(n * sec)).toFixed(3)}s}\n`;
+      /* 맨 뒤에 덧붙인 첫 책은 한 바퀴가 끝나며 가운데로 들어오므로 첫 책과 같은 차례(지연 0)로 둔다 */
       out += `@media (hover:hover){.rcv .bl-sw:hover .bl-tr,.rcv .bl-sw:hover .bl-cw,.rcv .bl-sw:hover .bl-si,.rcv .bl-sw:hover .bl-dts span{animation-play-state:paused}}\n`;
       return out;
     }
@@ -2253,7 +2262,8 @@ registerModule({
       const L = lbList(s).filter(lbFull), n = L.length;
       if(n < 2) return '';
       /* PC 는 고정폭 슬라이드(양옆 여백으로 가운데 정렬), 모바일은 한 칸이 화면 전체 */
-      const at = i => m ? `translateX(-${(i * 100 / n).toFixed(4)}%)` : `translateX(calc(-${i} * 920px))`;
+      /* 모바일은 한 칸이 화면 전체라 %는 트랙(=화면) 기준으로 한 칸당 100% 씩 움직인다 */
+      const at = i => m ? `translateX(-${i * 100}%)` : `translateX(calc(-${i} * 920px))`;
       const auto = !!s.lbAuto;
       let out = '';
       if(!auto){
@@ -2282,8 +2292,9 @@ registerModule({
       out += `.rcv .lb-tr{-webkit-animation:__NS__-lbsl ${D}s ease-in-out infinite;animation:__NS__-lbsl ${D}s ease-in-out infinite}\n`;
       out += `.rcv .lb-num{-webkit-animation:__NS__-lbnm ${D}s ease-in-out infinite;animation:__NS__-lbnm ${D}s ease-in-out infinite}\n`;
       out += `.rcv .lb-dts span{-webkit-animation:__NS__-lbdt ${D}s linear infinite;animation:__NS__-lbdt ${D}s linear infinite}\n`;
+      /* 점과 같은 방향(+)으로 미뤄야 번호가 화면과 맞는다 */
       for(let i = 1; i < n; i++){
-        const d = (-(i * sec)).toFixed(3);
+        const d = (i * sec).toFixed(3);
         out += `.rcv .lb-num${i + 1}{-webkit-animation-delay:${d}s;animation-delay:${d}s}\n`;
       }
       out += `@media (hover:hover){.rcv .lb-sw:hover .lb-tr,.rcv .lb-sw:hover .lb-num,.rcv .lb-sw:hover .lb-dts span{animation-play-state:paused}}\n`;
